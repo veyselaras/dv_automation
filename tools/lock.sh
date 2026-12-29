@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# lock.sh "<checker>" "<evidence note in English>" <file...>
+#   Locks a checker: writes its sha256 to checker_locks.csv and moves the test cases that wait for it to approved.
+#   <checker>: exactly as in the checker field of the test case, e.g. "sva a_irq" or "scoreboard timer_sb".
+#   For the common layer and the wrapper: common
+#   Evidence note: how you know that the checker works (review number, cases tried by hand...).
+# lock.sh --check
+#   Has a locked file changed? nightly.sh calls this at the start of every run.
+. "$(dirname "$0")/common.sh"
+LOCKS=checker_locks.csv
+HEADER='checker;file;sha256;date;person;evidence'
+
+if [ "${1:-}" = --check ]; then
+  bad=0
+  while IFS=$'\t' read -r name file digest _; do
+    if [ ! -f "$file" ]; then say 'LOCK BROKEN: %s does not exist (%s)' "$file" "$name"; bad=1
+    elif [ "$(sha "$file")" != "$digest" ]; then say 'LOCK BROKEN: %s has changed since it was locked (%s)' "$file" "$name"; bad=1; fi
+  done < <(csv_read "$LOCKS")
+  exit "$bad"
+fi
+
+[ $# -ge 3 ] || die 'Usage: %s' 'tools/lock.sh "<checker>" "<evidence note in English>" <file...>'
+name=$(printf '%s' "$1" | one_line); evidence=$2; shift 2
+printf '%s' "$name" | grep -q -x -E 'common|(scoreboard|sva|subscriber) [A-Za-z0-9_]+' || die "invalid checker '%s'. Use: common, scoreboard <name>, sva <name>, subscriber <name>" "$name"
+[ -n "${evidence// /}" ] || die 'the evidence note cannot be empty'
+need_english "$evidence"
+for f in "$@"; do
+  [ -f "$f" ] || die '%s does not exist' "$f"
+  text=$(as_utf8 "$f" | turkish | head -5)
+  [ -z "$text" ] || { printf '%s\n' "$text"; die 'a locked file is evidence and must be in English: %s. If a word is a name in the design, add it to LANG_ALLOW in settings.sh' "$f"; }
+done
+for f in "$@"; do
+  if [ -f "$LOCKS" ]; then grep -v -F "\"$f\"" "$LOCKS" > "$LOCKS.new"; mv "$LOCKS.new" "$LOCKS"; fi
+  csv_add "$LOCKS" "$HEADER" "$name" "$f" "$(sha "$f")" "$(now)" "$(person)" "$evidence"
+  say 'locked: %s (%s)' "$f" "$name"
+done
+for y in tc/waiting_checker/*.yaml; do
+  [ -f "$y" ] || continue
+  if [ "$(yaml_get "$y" checker | one_line)" = "$name" ]; then
+    tc=$(tc_name "$y"); tc_move "$tc" approved && echo "$tc -> approved"
+  fi
+done

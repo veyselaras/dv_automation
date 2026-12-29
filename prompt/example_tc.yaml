@@ -1,0 +1,22 @@
+# Example test case with a made-up requirement. File name: tc_demo_003_01.yaml. Its state is the folder it is in.
+# The checker name is the name in the counter lines of the log: the instance name of the scoreboard or subscriber in
+# the environment, or the name in the add() call of the SVA.
+req: REQ-DEMO-003
+req_text: |
+  When CTRL.IRQ_EN is 1 and STATUS.DONE becomes 1, the irq output shall become 1 within 2 clock cycles.
+  While STATUS.DONE is 0, the irq output shall be 0.
+stimulus: |
+  1. Write a random value between 8 and 40 to the PERIOD register.
+  2. Write EN=1, IRQ_EN=1 to CTRL.
+  3. Wait until the counter expires.
+  4. Write 1 to STATUS.DONE to clear it. Repeat the steps 5 times.
+expected: |
+  - irq is 0 while DONE is 0.
+  - irq becomes 1 within 2 clock cycles after DONE becomes 1.
+  - irq is 0 again after DONE is cleared.
+checker: sva a_irq
+example: example_irq_timing
+open_questions: "Within how many cycles shall irq become 0 after DONE is cleared? The text gives no limit."
+approved_by: ''
+approval_date: ''
+reject_note: ''

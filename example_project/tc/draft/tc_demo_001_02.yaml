@@ -1,0 +1,14 @@
+# WRONG ON PURPOSE: the expected result contradicts the requirement (bits [31:16] shall read 0). For trying the failure analysis and the reject flow.
+req: REQ-DEMO-001
+req_text: |
+  Bits [15:0] of the PERIOD register shall be readable and writable, and shall be 0 after reset. Bits [31:16] shall always read 0.
+stimulus: |
+  1. Write 0x12345678 to PERIOD and read it.
+expected: |
+  - PERIOD reads 0x12345678.
+checker: in_test
+example: example_irq_timing
+open_questions: ''
+approved_by: ''
+approval_date: ''
+reject_note: ''

@@ -1,0 +1,28 @@
+# Only the automation package belongs in this repository. The project folders in the root are closed, so that
+# company files cannot get in if the package is unpacked into a project by mistake (example_project/ is made up and is included).
+/rtl/
+/req/
+/tc/
+/log/
+/reviews/
+/code_drafts/
+/official/
+/tests/generated/
+/tests/rejected/
+/tests/generated_list.svh
+/vip*/
+/prompt/constants.svh
+/checker_locks.csv
+/opencode.json
+/opencode.jsonc
+/build/
+/work/
+/example_project/build/
+/tr/ozet.txt
+*.new
+*.wlf
+*.ucdb
+*.csv
+!/example_project/req_list.csv
+transcript
+.svn/

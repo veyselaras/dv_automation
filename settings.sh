@@ -1,0 +1,46 @@
+# shellcheck shell=bash disable=SC2034
+# settings.sh: EVERYTHING THAT IS SPECIFIC TO THE PROJECT IS HERE. The other scripts need no change.
+# Lines marked [VERIFY] are guesses. Correct them for the Makefile of the project; the /find-settings command helps.
+
+# --- Compile and run --------------------------------------------------------
+COMPILE_CMD='make sim_debug'
+RUN_CMD='make sim_debug TEST_NAME=@TEST@ SEED=@SEED@'   # [VERIFY] name of the seed parameter
+                        # If there is a target that runs without compiling, use it; otherwise 3 seeds compile 3 times
+SEEDS='1 2 3'
+SIM_LOG=''              # [VERIFY] path of the log if it goes to a file and not to the screen, e.g. 'sim/@TEST@_@SEED@.log'
+WAVE_FILE=''            # [VERIFY] e.g. 'vsim.wlf'. Deleted when the test passes, moved to log/<tc>/ when it fails
+COMPILE_TIMEOUT=3600    # seconds
+SIM_TIMEOUT=3600        # seconds per seed
+
+# --- Folders and names ------------------------------------------------------
+RTL_DIRS='rtl'          # [VERIFY] separate with spaces if there are several: 'rtl ip/src'
+TB_DIRS='tb'            # [VERIFY] separate with spaces if there are several. tb/dv_common must be inside one of them
+HIERARCHY='dut tb_top env'      # [VERIFY] names a test must not reach into with a dot: DUT instance, testbench top, env
+REQ_PATTERN='REQ-[A-Za-z0-9_-]+'  # [VERIFY] format of the requirement IDs
+
+GUARD_EXCLUDE=''        # if the build itself writes files below rtl/ or tb/: a grep pattern, e.g. 'tb/gen/[^ ]*'
+
+# --- Language ---------------------------------------------------------------
+UI_LANG='tr'            # language of the messages on the screen: tr or en. Files are always written in English
+LANG_ALLOW=''           # words the language check must accept, separated with spaces (e.g. names of registers and signals)
+
+# --- AI ---------------------------------------------------------------------
+OPENCODE='opencode'
+MODEL=''                # [VERIFY] e.g. 'local/deepseek'. If empty, the model in opencode.json is used
+AI_TIMEOUT=2400         # seconds, upper limit for writing one test
+AI_RETRIES=3            # attempts while the model is busy
+AI_RETRY_WAIT=300       # seconds between attempts
+
+# --- Nightly run ------------------------------------------------------------
+NIGHT_LIMIT=10          # new tests per night
+QUEUE_LIMIT=15          # no new test is written while this many tests wait in review
+STOP_AT=''              # e.g. '07:00': no new test is started after this time
+
+# --- If OpenCode is outside the VM ------------------------------------------
+VM_SSH=''               # e.g. 'dv@192.168.56.10'. If empty, commands run on this machine (recommended)
+VM_DIR=''               # path of the project inside the VM (must be the same shared folder)
+
+# --- Other ------------------------------------------------------------------
+PERSON=''               # name written into approval and acceptance records. If empty, the login name
+CSV_SEP=';'             # Excel with Turkish regional settings expects ';'
+LICENSE_PATTERN='Unable to checkout|Failure to obtain.*license|Invalid license|[Ll]icense (request|checkout).*(failed|denied)|No such feature exists'

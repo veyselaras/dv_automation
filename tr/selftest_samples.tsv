@@ -1,0 +1,8 @@
+person	Ayşe Yılmaz
+req_text	Sayaç 10 çevrimde dolmalıdır.
+comment_letters	once değeri yaz
+comment_ascii	once degeri yaz, sonra kontrol et
+expected	SURE yazmacinda 0x5 okunmali
+reject_note	yanlis deger bekleniyor
+lock_note	gözden geçirildi
+packet_note	dalgada gordum, sorun yok

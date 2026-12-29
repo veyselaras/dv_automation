@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Fake make: prints a log in the format of Questa. Only used by selftest/run.sh.
+t=''; s=1
+for a in "$@"; do case "$a" in TEST_NAME=*) t=${a#*=} ;; SEED=*) s=${a#*=} ;; esac; done
+for f in $(sed -n 's/.*"\(generated\/.*\)".*/\1/p' tests/generated_list.svh); do
+  grep -q 'FAKE: nocompile' "tests/$f" 2>/dev/null && { echo "** Error: tests/$f(9): (vlog-2730) Undefined variable: 'none'."; echo "make: *** [sim_debug] Error 2"; exit 2; }
+done
+echo "Errors: 0, Warnings: 3"
+[ -n "$t" ] || exit 0
+kind=$(sed -n 's/.*FAKE: //p' "tests/generated/$t.svh"); e=0; k=6; name=$t; r=REQ-DEMO-001; c=test
+case "$kind" in
+  license) echo "** Fatal: Unable to checkout a license. Vsim is closing."; exit 1 ;;
+  fail) [ "$s" = 2 ] && e=1 ;; zero) k=0; e=1 ;; otherreq) r=REQ-DEMO-002 ;; deadsb) c=test ;; othertest) name=old_test ;; packet|onepacket) c=status_sub ;;
+esac
+echo "# UVM_INFO @ 0: reporter [RNTST] Running test $name..."
+[ "$e" = 1 ] && echo "# UVM_ERROR tb/dv_common/dv_test_api.svh(142) @ 375: uvm_test_top [DV_CHECK] [REQ-DEMO-001] reg[0x4] mask=0xffffffff expected=0x5 actual=0x0 resp=RESP_OK"
+[ "$kind" = nosummary ] && { echo "# ** Fatal: (SIGSEGV) Bad handle or reference."; exit 1; }
+[ "$kind" = packet ] && echo "# UVM_INFO tb/dv_common/base_packet_subscriber.svh(244) @ 900: uvm_test_top.env.status_sub [DV_PACKET] SUBSCRIBER status_sub packets=11 content_errors=0 period_errors=0 duration_errors=0 missing=0 unexpected=0 not_mine=0"
+[ "$kind" = onepacket ] && echo "# UVM_INFO tb/dv_common/dv_counter.svh(60) @ 900: reporter [DV_COUNT] NOT_MEASURED REQ-DEMO-001 status_sub period"
+[ "$kind" = simerror ] && echo "# ** Error: Assertion error."
+[ "$kind" = turkishlog ] && echo "# UVM_INFO tb/old_env.svh(9) @ 5: reporter [OLD] $(sed -n 's/^comment_ascii\t//p' tr/selftest_samples.tsv)"
+[ "$k" -gt 0 ] && echo "# UVM_INFO tb/dv_common/dv_counter.svh(38) @ 900: reporter [DV_COUNT] CHECKS_REQ $r $c=$k FAILED=$e"
+echo "# UVM_INFO tb/dv_common/dv_counter.svh(39) @ 900: reporter [DV_COUNT] CHECKS_TOTAL=$k FAILED=$e"
+printf '# --- UVM Report Summary ---\n# \n# ** Report counts by severity\n# UVM_INFO :   12\n# UVM_WARNING :    0\n# UVM_ERROR :    %d\n# UVM_FATAL :    0\n# ** Report counts by id\n' "$e"

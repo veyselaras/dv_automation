@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# install.sh <project folder>  installs the automation into a project. Does not overwrite an existing file: if the content differs,
+#                              the new one is put next to it as <file>.new
+# install.sh --permissions     writes RTL_DIRS of settings.sh into the permissions of the agents (run it inside the project)
+# install.sh --check           are the tools that the scripts need on this machine
+case "${1:-}" in -*|'') P='' ;; *) P=$(cd "$1" 2>/dev/null && pwd) || { echo "ERROR: $1 does not exist" >&2; exit 1; } ;; esac
+. "$(dirname "$0")/common.sh"
+
+write_permissions() {  # <project>: rewrites the "# RTL_DIRS" lines of the agent files from settings.sh
+  local f d lines='' dirs
+  # shellcheck source=/dev/null
+  dirs=$(. "$1/settings.sh" > /dev/null; printf '%s' "$RTL_DIRS")
+  for d in $dirs; do
+    d=${d#./}; d=${d%/}
+    lines="$lines  - { action: read, resource: \"$d/*\", effect: deny } # RTL_DIRS
+"
+  done
+  for f in "$1"/.opencode/agents/*.md; do
+    grep -q '# RTL_DIRS' "$f" || continue
+    L="$lines" awk '/# RTL_DIRS/ { if (!y) printf "%s", ENVIRON["L"]; y = 1; next } { print }' "$f" > "$f.tmp" && cat "$f.tmp" > "$f"; rm -f "$f.tmp"
+  done
+  say 'RTL folders closed to the agents: %s' "$dirs"
+}
+check_tools() {
+  local a missing='' s
+  for a in awk grep sed find sort diff cmp sha256sum flock timeout iconv svn svnversion; do command -v "$a" > /dev/null || missing="$missing $a"; done
+  if [ -z "$missing" ]; then say 'All tools are there'; else say 'MISSING TOOLS:%s' "$missing"; fi
+  find . -maxdepth 0 -printf '' 2>/dev/null || say 'MISSING: find does not know -printf (GNU find is needed)'
+  command -v tmux > /dev/null || say "Note: tmux is missing. Install it for the nightly run, or use 'nohup ./nightly.sh &'"
+  if s=$(opencode --version 2>/dev/null); then
+    case "$(printf '%s' "$s" | grep -oE '[0-9]+' | head -1)" in
+      0|1) say 'WARNING: %s. The permission files are in V2 format, V1 ignores them' "$s" ;;
+      *) say 'OpenCode: %s' "$s" ;;
+    esac
+  else say 'Note: opencode is not on this machine or does not start'; fi
+}
+
+case "${1:-}" in
+  --permissions) write_permissions "$ROOT"; exit 0 ;;
+  --check) check_tools; exit 0 ;;
+  '') die 'Usage: %s' 'tools/install.sh <project folder> | --permissions | --check' ;;
+esac
+[ "$P" != "$ROOT" ] || die 'the target cannot be the package itself'
+
+put() {  # <file>: corrects line ends (if the package went through Windows), does not overwrite
+  mkdir -p "$(dirname "$P/$1")"; sed 's/\r$//' "$1" > "$P/$1.install"
+  if [ ! -e "$P/$1" ]; then mv "$P/$1.install" "$P/$1"; n=$((n + 1))
+  elif cmp -s "$P/$1.install" "$P/$1"; then rm -f "$P/$1.install"
+  else mv "$P/$1.install" "$P/$1.new"; say 'already there, put next to it: %s' "$1.new"; fi
+}
+n=0
+for f in ./*.sh tools/*.sh prompt/* tests/examples/*.svh tb/dv_common/* AGENTS.md opencode.example.json docs/*.md tr/*; do
+  case "$f" in tr/ozet.txt) continue ;; esac
+  [ -f "$f" ] && put "${f#./}"
+done
+while IFS= read -r f; do put "$f"; done < <(find .opencode -type f)
+chmod +x "$P"/*.sh "$P"/tools/*.sh
+for d in $STATES; do mkdir -p "$P/tc/$d"; done
+mkdir -p "$P"/{req,reviews,code_drafts,official,log/archive,tests/generated,tests/rejected,tests/examples}
+[ -f "$P/tests/generated_list.svh" ] || printf '// Written by a script, do not edit.\n' > "$P/tests/generated_list.svh"
+say '%s files installed: %s' "$n" "$P"
+write_permissions "$P"; check_tools
+say 'Next: cd %s, correct the [VERIFY] lines in settings.sh, then run: %s' "$P" 'tools/install.sh --permissions'

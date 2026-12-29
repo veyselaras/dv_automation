@@ -1,0 +1,38 @@
+# Template of a test case. One file = one test case; a requirement can need several.
+# New files go to tc/draft/. A filled example: prompt/example_tc.yaml
+#
+# File name : tc_<ID>_<nn>.yaml. <ID>: the requirement ID without "REQ-", in small letters; every character other than
+#             a-z and 0-9 is written as "_". REQ-DEMO-003 -> tc_demo_003_01.yaml, tc_demo_003_02.yaml, ...
+# Format    : UTF-8, no tabs. Every field below exactly once, no other field. A field starts in column 1.
+#             Text with several lines: "|" after the colon, then lines indented with 2 spaces.
+#             A comment is a line of its own that starts with "#", never behind a value.
+# Language  : English. Only req_text stays as it is in the requirement list.
+# Check     : tools/yaml_check.sh tc/draft/<file>
+#
+# Field           Filled by    Content
+# req             script       requirement ID; several IDs are separated with spaces
+# req_text        script       text of the requirement from the list, word for word. Not written or corrected by a model
+# stimulus        model        numbered steps: which register or input, which value
+# expected        model        one line per check: which output or register, which value, within which time.
+#                              Every line rests on words in req_text
+# checker         model        in_test, or one of: sva <name>, scoreboard <name>, subscriber <name>
+# example         model        name of a test in tests/examples without ".svh"; '' if none fits
+# open_questions  model        what the text leaves open; '' if there is nothing. No approval while it is filled
+# approved_by     approve.sh   '' in a new file
+# approval_date   approve.sh   '' in a new file
+# reject_note     reject.sh    '' in a new file
+req: REQ-XXX-000
+req_text: |
+  (text of the requirement)
+stimulus: |
+  1. (which register or input, which value)
+  2. (next step)
+expected: |
+  - (which output or register, which value, within which time)
+checker: in_test
+example: ''
+open_questions: |
+  - (question to the owner of the requirement)
+approved_by: ''
+approval_date: ''
+reject_note: ''

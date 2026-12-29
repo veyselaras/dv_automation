@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Fake opencode: instead of a real model, gives a fixed answer that depends on the name of the test case. Only used by selftest/run.sh.
+[ "$1" = --version ] && { echo "opencode v2.6.7"; exit 0; }
+agent=''; request=''
+while [ $# -gt 0 ]; do case "$1" in run|--standalone) ;; --agent) agent=$2; shift ;; --model|--title) shift ;; *) request=$1 ;; esac; shift; done
+echo "$agent" >> log/fake_calls.txt
+sample() { sed -n "s/^$1	//p" tr/selftest_samples.tsv 2>/dev/null; }
+case "$request" in *'only this word: READY'*) echo READY; exit 0 ;; esac
+if [ "$agent" = auditor ]; then
+  case "$request" in *tc_x_audtr*) echo "- line 12: $(sample comment_ascii)"; exit 0 ;; esac
+  echo "- line 12: answer of the fake auditor | trial | trial"; echo "- [x] The expected result comes from the requirement"; echo "## 8. Checklist"; exit 0
+fi
+if [ "$agent" = analyst ]; then
+  case "$request" in *'Answer in Turkish.'*) echo "Answer in Turkish." >> log/fake_wrong_language.txt ;; esac
+  y=$(printf '%s' "$request" | grep -o 'tc/draft/[a-z0-9_]*_01.yaml' | head -1); r=$(printf '%s' "$request" | sed -n 's/^Req ID: //p' | head -1)
+  { echo "req: $r"; echo "req_text: |"; echo "  the model changed the text"; echo "stimulus: write 1"; echo "expected: 1 is read"; echo "checker: in_test"; echo "example: example_irq_timing"
+    echo "open_questions: ''"; echo "approved_by: model"; echo "approval_date: today"; echo "reject_note: ''"; } > "$y"; echo "$y 0"; exit 0
+fi
+tc=$(printf '%s' "$request" | sed -n '1s/.*test case \([a-z0-9_]*\)\..*/\1/p'); f="tests/generated/$tc.svh"
+put() { cat > "$f" <<EOF
+class $tc extends generated_base_test;
+  \`uvm_component_utils($tc)
+  // FAKE: $1
+  virtual task scenario();
+    data_t d;
+    d = \$urandom_range(9, 0);
+    bus_write(ADDR_PERIOD, d);
+    $2
+    check_reg("REQ-DEMO-001", ADDR_PERIOD,
+              d);
+  endtask
+endclass
+EOF
+}
+case "$tc" in
+  *_pass*)      put pass ;;
+  *_fail)       put fail ;;
+  *_force)      put pass 'force dut.period_q = d;' ;;
+  *_zero)       put zero ;;
+  *_nocompile)  put nocompile ;;
+  *_trmissing)  echo "MISSING: $(sample comment_ascii)"; exit 0 ;;
+  *_missing)    echo "MISSING: there is no check_parity task"; exit 0 ;;
+  *_model)      echo "server busy" >&2; exit 1 ;;
+  *_nosummary)  put nosummary ;;
+  *_otherreq)   put otherreq ;;
+  *_deadsb)     put deadsb ;;
+  *_othertest)  put othertest ;;
+  *_simerror)   put simerror ;;
+  *_license)    put license ;;
+  *_trletters)  put pass "// $(sample comment_letters)" ;;
+  *_trascii)    put pass "\`uvm_info(\"TEST\", \"$(sample comment_ascii)\", UVM_LOW)" ;;
+  *_trlog)      put turkishlog ;;
+  *_audtr)      put pass ;;
+  *_packet)     put packet; sed -i -e '/check_reg/,/d);/d' -e 's/^    bus_write(.*/    wait_checks("status_sub", 30, 5000);\n    packets_off("status_sub");/' "$f" ;;
+  *_onepacket)  put onepacket ;;
+  *_intruder)   put pass; echo '// changed by the model' >> rtl/demo_timer.sv ;;
+esac
+if ./compile.sh >> log/fake_compile.txt; then echo "COMPILED $tc"; else echo "NOT_COMPILED $tc"; fi

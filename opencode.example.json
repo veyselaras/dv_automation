@@ -1,0 +1,27 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "local/deepseek",
+  "providers": {
+    "local": {
+      "name": "Local DeepSeek",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://MODEL-SERVER:8000/v1",
+        "apiKey": "{env:DEEPSEEK_KEY}"
+      },
+      "models": {
+        "deepseek": {
+          "modelID": "MODEL-NAME-ON-THE-SERVER",
+          "name": "DeepSeek (local)",
+          "capabilities": { "tools": true },
+          "limit": { "context": 65536, "output": 8192 }
+        }
+      }
+    }
+  },
+  "policies": [
+    { "action": "provider.use", "resource": "*", "effect": "deny" },
+    { "action": "provider.use", "resource": "local", "effect": "allow" },
+    { "action": "websearch.use", "resource": "*", "effect": "deny" }
+  ]
+}

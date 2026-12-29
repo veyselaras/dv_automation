@@ -1,0 +1,191 @@
+y yes	y yes e evet
+names of time functions	zaman|sure|bas(i|langic)?$|son(u)?$
+ERROR	HATA
+WARNING	UYARI
+Usage: %s	Kullanım: %s
+%s does not exist	%s yok
+%s is missing	%s eksik
+%s is not in draft, it is in '%s'	%s draft klasöründe değil, '%s' içinde
+correct these first: %s	önce bunları düzelt: %s
+OPEN QUESTION:	AÇIK SORU:
+not approved while a question is open. Ask the owner of the requirement, then empty the open_questions field	açık soru varken onaylanmaz. Requirement sahibine sor, sonra open_questions alanını boşalt
+REQUIREMENT	REQUIREMENT
+EXPECTED RESULT	BEKLENEN SONUÇ
+STIMULUS	UYARAN
+CHECKER	CHECKER
+EARLIER REJECT NOTE	ÖNCEKİ RET NOTU
+Does the expected result come from this requirement, and is it complete? [y/n]	Beklenen sonuç bu requirement'tan mı çıkıyor ve tam mı? [e/h]
+Not approved, it stays in draft. To correct it: %s	Onaylanmadı, draft'ta kalıyor. Düzeltmek için: %s
+  '%s' is not locked yet. Write it, verify it, then: %s	  '%s' henüz kilitli değil. Yaz, dene, sonra: %s
+FORBIDDEN %s:%s: %s: %s	YASAK %s:%s: %s: %s
+FORBIDDEN %s: Turkish text, line %s	YASAK %s: Türkçe metin, satır %s
+CLEAN: %s	TEMİZ: %s
+compile.sh takes no arguments	compile.sh argüman almaz
+LANGUAGE ERROR in %s: write comments, names and messages in English	DİL HATASI, %s: yorum, isim ve mesajlar İngilizce olmalı
+INFRASTRUCTURE: no license. This is not a code error, do not change the test.	ALTYAPI: lisans yok. Kod hatası değil, testi değiştirme.
+COMPILE OK (%s s)	DERLENDİ (%s sn)
+COMPILE FAILED (first 25 error lines, all of them in %s)	DERLENMEDİ (ilk 25 hata satırı, tamamı %s içinde)
+The compile did not end within %s seconds	Derleme %s saniyede bitmedi
+another nightly.sh is running	başka bir nightly.sh çalışıyor
+--- finished %s	--- bitti %s
+%s	%s
+=== nightly run %s	=== gece koşusu %s
+host=%s rtl=[%s] tb=[%s] vsim=[%s] skill=%s model=%s	makine=%s rtl=[%s] tb=[%s] vsim=[%s] skill=%s model=%s
+WARNING: not inside tmux, the run stops if the connection is lost	UYARI: tmux içinde değil, bağlantı koparsa koşu durur
+STOPPED: a locked file has changed. If the change is intended, lock it again with tools/lock.sh	DURDU: kilitli bir dosya değişmiş. Değişiklik bilerek yapıldıysa tools/lock.sh ile yeniden kilitle
+STOPPED: %s	DURDU: %s
+opencode %s, the model answers	opencode %s, model cevap veriyor
+STOPPED: the environment does not compile even without a generated test	DURDU: ortam, üretilen test olmadan bile derlenmiyor
+the environment compiles	ortam derleniyor
+DRY RUN OK	PROVA TAMAM
+%s: in '%s', this script does not run it	%s: '%s' içinde, bu script onu koşmaz
+%s: %s does not exist	%s: %s yok
+%s: not in approved (%s), skipped	%s: approved içinde değil (%s), atlandı
+%s: marked WRITE BY HAND, not given to the AI	%s: WRITE BY HAND işaretli (elle yazılacak), AI'a verilmedi
+%s: approved_by is empty, run ./approve.sh first	%s: approved_by boş, önce ./approve.sh çalıştır
+%s: missing | %s	%s: missing | %s
+%s: stays in approved | model error: %s	%s: approved'da kaldı | model hatası: %s
+STOPPED: the model gave no answer for 2 test cases in a row	DURDU: model art arda 2 test case'te cevap vermedi
+%s: forbidden | file changed during the AI call: %s	%s: forbidden | AI çalışırken değişen dosya: %s
+STOPPED: a protected file has changed. If you did not change it, look with 'svn diff' and undo with 'svn revert'	DURDU: korunan bir dosya değişti. Sen değiştirmediysen 'svn diff' ile bak, 'svn revert' ile geri al
+%s: forbidden | %s	%s: forbidden | %s
+STOPPED: no license, %s stays where it is	DURDU: lisans yok, %s yerinde kaldı
+%s: not_compiled | %s	%s: not_compiled | %s
+STOPPED: %s, %s stays where it is	DURDU: %s, %s yerinde kaldı
+%s: review | %s/%s passed, checks=%s	%s: review | %s/%s geçti, check sayısı=%s
+  no review packet: %s	  inceleme paketi çıkmadı: %s
+%s: fail | %s/%s passed, failing seeds:%s | %s	%s: fail | %s/%s geçti, kalan seed:%s | %s
+no test case in approved	approved içinde test case yok
+limit reached (%s), the rest stays in approved	sınıra gelindi (%s), kalanlar approved'da bekliyor
+%s tests wait in review (QUEUE_LIMIT=%s), review them first	review'da %s test bekliyor (QUEUE_LIMIT=%s), önce onları incele
+it is %s, the rest stays where it is	saat %s oldu, kalanlar yerinde duruyor
+stopped (signal)	durduruldu (sinyal)
+the log is empty	log boş
+no license	lisans yok
+no UVM summary: it crashed, timed out or the test did not start	UVM özeti yok: çökmüş, süresi dolmuş ya da test başlamamış
+the test in the log is '%s', expected '%s'	log'daki test '%s', beklenen '%s'
+UVM_FATAL=%s	UVM_FATAL=%s
+UVM_ERROR=%s	UVM_ERROR=%s
+0 checks	hiç kontrol yapılmamış (0 check)
+simulator error: %s line(s)	simülatör hatası: %s satır
+the number of checks is not in the log	log'da check sayısı yok
+the approved checker ('%s') made no check for %s	onaylanan checker ('%s') %s için hiç kontrol yapmadı
+the approved checker ('%s') never measured this for %s: %s	onaylanan checker ('%s') %s için şunu hiç ölçmedi: %s
+did not end within %s seconds	%s saniyede bitmedi
+opencode does not work: '%s --version' gave no answer (settings.sh: OPENCODE)	opencode çalışmıyor: '%s --version' cevap vermedi (settings.sh: OPENCODE)
+opencode %s found. The permission files are in V2 format and V1 ignores them. Install V2 first	opencode %s bulundu. İzin dosyaları V2 biçiminde, V1 onları yok sayar. Önce V2'yi kur
+the model did not answer: %s	model cevap vermedi: %s
+%s is not in review (%s)	%s review içinde değil (%s)
+%s does not exist, first run: %s	%s yok, önce çalıştır: %s
+the test or the test case has changed since the last run, first run: %s	son koşudan sonra test ya da test case değişmiş, önce çalıştır: %s
+%s is ready, warnings: %s	%s hazır, uyarı sayısı: %s
+there is no packet, first run: %s	inceleme paketi yok, önce çalıştır: %s
+Not marked: %s	İşaretlenmemiş: %s
+the checklist is not complete: %s	kontrol listesi tamam değil: %s
+the test has changed since the packet. A new packet is needed: %s	paketten sonra test değişmiş. Yeni paket gerekli: %s
+the test case has changed since the packet. A new packet is needed: %s	paketten sonra test case değişmiş. Yeni paket gerekli: %s
+sections 1-7 of the packet were edited. New packet: %s	paketin 1-7. bölümleri elle değiştirilmiş. Yeni paket: %s
+the packet has text that is not in English. Correct your notes, or build a new packet: %s	pakette İngilizce olmayan metin var. Notunu düzelt ya da yeni paket çıkar: %s
+Note: the RTL revision has changed since the run (%s -> %s). The official run will run it again.	Not: koşudan sonra RTL sürümü değişmiş (%s -> %s). Resmi koşu bunu yeniden koşacak.
+%s is in '%s', there is no test to reject	%s '%s' içinde, reddedilecek test yok
+Unknown code: %s	Bilinmeyen kod: %s
+the explanation cannot be empty: the model reads it when it writes the test again	açıklama boş olamaz: model testi yeniden yazarken bunu okuyor
+this text goes into the records, write it in English (found: %s). If it is a name in the design, add it to LANG_ALLOW in settings.sh	bu metin kayıtlara giriyor, İngilizce yaz (bulunan: %s). Tasarımdaki bir isimse settings.sh içindeki LANG_ALLOW satırına ekle
+the test was kept: %s	test saklandı: %s
+%s -> %s (%s, reject no. %s)	%s -> %s (%s, %s. ret)
+WRITE BY HAND: this test case will not be given to the AI again. Write the test as %s, then: %s	WRITE BY HAND: bu test case bir daha AI'a verilmeyecek. Testi elle yaz: %s, sonra: %s
+LOCK BROKEN: %s does not exist (%s)	KİLİT BOZUK: %s yok (%s)
+LOCK BROKEN: %s has changed since it was locked (%s)	KİLİT BOZUK: %s kilitlendikten sonra değişmiş (%s)
+invalid checker '%s'. Use: common, scoreboard <name>, sva <name>, subscriber <name>	geçersiz checker '%s'. Şunlardan biri olmalı: common, scoreboard <ad>, sva <ad>, subscriber <ad>
+the evidence note cannot be empty	kanıt notu boş olamaz
+a locked file is evidence and must be in English: %s. If a word is a name in the design, add it to LANG_ALLOW in settings.sh	kilitlenen dosya kanıttır, İngilizce olmalı: %s. Kelime tasarımdaki bir isimse settings.sh içindeki LANG_ALLOW satırına ekle
+If a word is a name in the design, add it to LANG_ALLOW in settings.sh	Kelime tasarımdaki bir isimse settings.sh içindeki LANG_ALLOW satırına ekle
+locked: %s (%s)	kilitlendi: %s (%s)
+%s is not in independent_review (%s)	%s independent_review içinde değil (%s)
+there is no record of %s in log/accepted.csv	log/accepted.csv içinde %s kaydı yok
+'%s' approved or accepted this test and does not count as independent	'%s' bu testi onaylamış ya da kabul etmiş, bağımsız sayılmaz
+the test has changed since it was accepted	kabulden sonra test değişmiş
+the test case has changed since it was accepted	kabulden sonra test case değişmiş
+the working copy is not a baseline: svnversion '%s'. Update to one revision ('svn update -r <N>') and make sure 'svn status' is empty	çalışma kopyası baseline değil: svnversion '%s'. Tek sürüme güncelle ('svn update -r <N>') ve 'svn status' boş olsun
+a locked file has changed	kilitli bir dosya değişmiş
+the folder %s is empty	%s klasörü boş
+Evidence: %s, failed: %s	Kanıt: %s, kalan: %s
+the evidence has text that is not in English. Correct the source of these lines and run again before you present it	kanıtta İngilizce olmayan metin var. Sunmadan önce bu satırların kaynağını düzelt ve yeniden koş
+%s: %s line(s)	%s: %s satır
+No Turkish text, %s file(s) checked	Türkçe metin yok, %s dosya tarandı
+Turkish text: %s line(s) in %s of %s file(s)	Türkçe metin: %s satır, %s dosyada (taranan %s)
+Note: tr/words.txt is missing, only Turkish letters are searched	Not: tr/words.txt yok, sadece Türkçe harfler aranıyor
+no data	veri yok
+=== Last %s days (%s)	=== Son %s gün (%s)
+Accepted tests          : %s	Kabul edilen test       : %s
+Reject rate             : %s	Ret oranı               : %s
+Compiled at first try   : %s	İlk seferde derlenen    : %s
+Found after the review  : %s	İncelemeden sonra çıkan : %s
+Minutes per test        : %s	Test başına dakika      : %s
+Reasons for rejection:	Ret sebepleri:
+Where to look:	Nereye bakmalı:
+Two or more times: %s. For a new rule, in OpenCode: %s	İki ya da daha çok kez: %s. Yeni kural için OpenCode'da: %s
+the character encoding is not clear, save it as 'CSV UTF-8' in Excel	karakter kodlaması anlaşılmadı, Excel'de 'CSV UTF-8' olarak kaydet
+Note: the file was not UTF-8, it was read as Windows-1254. Check the special characters below req/.	Not: dosya UTF-8 değildi, Windows-1254 olarak okundu. req/ altında Türkçe ve özel karakterleri kontrol et.
+ERROR: column not found. Headers:	HATA: sütun bulunamadı. Başlıklar:
+ERROR: %s is in the list twice	HATA: %s listede iki kez var
+skipped, line %d: ID="%s" text="%s"	atlandı, satır %d: ID="%s" metin="%s"
+%d requirements read, %d lines skipped	%d requirement okundu, %d satır atlandı
+new: %s, changed: %s, no longer in the list: %s	yeni: %s, değişen: %s, listeden çıkan: %s
+%s changed. Affected test cases:%s	%s değişti. Etkilenen test case'ler:%s
+%s is no longer in the list. Affected test cases:%s	%s artık listede yok. Etkilenen test case'ler:%s
+To rework the affected ones: %s	Etkilenenleri yeniden işlemek için: %s
+NOTE: %s line(s) of the requirement texts are not in English. They are copied as they are into test cases and review packets.	NOT: requirement metinlerinin %s satırı İngilizce değil. Test case'lere ve inceleme paketlerine olduğu gibi kopyalanır.
+invalid Req ID: '%s'	geçersiz Req ID: '%s'
+%s does not exist. First run: %s	%s yok. Önce çalıştır: %s
+%s: req_text written from the list	%s: req_text listeden yazıldı
+the folder req/ is empty. First run: %s	req/ klasörü boş. Önce çalıştır: %s
+limit reached (%s), run it again for the rest	sınıra gelindi (%s), kalanı için yeniden çalıştır
+%s: no valid answer, it will be tried again next time (%s)	%s: geçerli cevap yok, bir dahaki sefere yeniden denenecek (%s)
+%s: %s problem(s)	%s: %s sorun
+%s: the request could not be built	%s: istek hazırlanamadı
+%s: a protected file changed during the AI call, stopped: %s	%s: AI çalışırken korunan bir dosya değişti, durduruldu: %s
+%s: no draft (rc=%s), see %s	%s: taslak çıkmadı (rc=%s), bak: %s
+Requirements: %s, with all test cases done: %s, without a test case: %s	Requirement: %s, bütün test case'leri biten: %s, test case'i olmayan: %s
+Without a test case:%s	Test case'i olmayan:%s
+Requirement that is not in the list: %s (%s)	Listede olmayan requirement: %s (%s)
+Test without a test case: %s	Test case'i olmayan test: %s
+Matrix: %s	Matris: %s
+the file name must start with tc_ and have only small letters, digits and _	dosya adı tc_ ile başlamalı; sadece küçük harf, rakam ve _ olabilir
+the same name is in more than one tc folder	aynı ad birden fazla tc klasöründe var
+there is a tab in the file, YAML uses spaces	dosyada sekme (tab) var, YAML boşluk ister
+field '%s' is there %s times, it must be there once	'%s' alanı %s kez var, bir kez olmalı
+unknown field: %s	bilinmeyen alan: %s
+field '%s' is empty	'%s' alanı boş
+there is no valid Req ID in the req field (REQ_PATTERN: %s)	req alanında geçerli bir Req ID yok (REQ_PATTERN: %s)
+%s is not in the requirement list	%s requirement listesinde yok
+req_text is not the same as the text of %s in the list. To write the text of the list: %s	req_text, listedeki %s metniyle aynı değil. Listedeki metni yazmak için: %s
+checker '%s' has no name, e.g. 'scoreboard timer_sb'	'%s' checker'ının adı yok, ör. 'scoreboard timer_sb'
+invalid checker '%s'. Use: in_test, scoreboard <name>, sva <name>, subscriber <name>	geçersiz checker '%s'. Şunlardan biri olmalı: in_test, scoreboard <ad>, sva <ad>, subscriber <ad>
+there is no example test %s	örnek test yok: %s
+field 'example' is empty, the model will write without an example	'example' alanı boş, model örneksiz yazacak
+the expected result is vague: write a value, signal or time that can be measured	beklenen sonuç belirsiz: ölçülebilen bir değer, sinyal ya da süre yaz
+field '%s' is not in English, line %s	'%s' alanı İngilizce değil, satır %s
+a comment is not in English, line %s	bir yorum İngilizce değil, satır %s
+the approval fields are filled in a draft. A person approves (./approve.sh)	taslakta onay alanları dolu. Onayı insan verir (./approve.sh)
+%s file(s): %s error(s), %s warning(s)	%s dosya: %s hata, %s uyarı
+%s is not in any tc folder	%s hiçbir tc klasöründe yok
+%s is in more than one tc folder, delete the extra one	%s birden fazla tc klasöründe var, fazlasını sil
+there is no .sv or .svh file below %s	%s altında .sv ya da .svh dosyası yok
+the folder %s does not exist or is not visible from this machine	%s klasörü yok ya da bu makineden görünmüyor
+there is no SystemVerilog file below %s	%s altında SystemVerilog dosyası yok
+no class definition below %s. The files may be fully encrypted or a compiled library	%s altında class tanımı bulunamadı. Dosyalar tamamen şifreli ya da derlenmiş kütüphane olabilir
+give either files or class names, not both:%s	dosya ve sınıf adını aynı anda verme:%s
+no class that is defined below %s is used in %s. If the transaction type is defined in another file, add that file	%s altında tanımlı hiçbir sınıf şurada geçmiyor: %s. Transaction tipi başka dosyada tanımlıysa onu da ekle
+RTL folders closed to the agents: %s	Agent'lara kapatılan RTL klasörleri: %s
+All tools are there	Araçlar tamam
+MISSING TOOLS:%s	EKSİK ARAÇ:%s
+MISSING: find does not know -printf (GNU find is needed)	EKSİK: find -printf desteklemiyor (GNU find gerekir)
+Note: tmux is missing. Install it for the nightly run, or use 'nohup ./nightly.sh &'	Not: tmux yok. Gece koşusu için kur ya da 'nohup ./nightly.sh &' kullan
+WARNING: %s. The permission files are in V2 format, V1 ignores them	UYARI: %s. İzin dosyaları V2 biçiminde, V1 onları yok sayar
+OpenCode: %s	OpenCode: %s
+Note: opencode is not on this machine or does not start	Not: opencode bu makinede yok ya da açılmıyor
+the target cannot be the package itself	hedef, paketin kendisi olamaz
+already there, put next to it: %s	zaten vardı, yanına konan dosya: %s
+%s files installed: %s	%s dosya kuruldu: %s
+Next: cd %s, correct the [VERIFY] lines in settings.sh, then run: %s	Sıradaki: cd %s, settings.sh içindeki [VERIFY] satırlarını düzelt, sonra çalıştır: %s

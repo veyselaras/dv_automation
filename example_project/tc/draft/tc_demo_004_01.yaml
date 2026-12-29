@@ -1,0 +1,16 @@
+req: REQ-DEMO-004
+req_text: |
+  An access to an address other than the defined register addresses (0x0, 0x4, 0x8, 0xC) shall return an error response and shall not change the content of any register.
+stimulus: |
+  1. Write a random value to PERIOD.
+  2. Write to undefined addresses (0x10, 0xFFFFFFFC and 5 random addresses).
+  3. Read PERIOD and CTRL after each illegal access.
+expected: |
+  - Every access to an undefined address returns an error response.
+  - PERIOD keeps the last written value and CTRL stays 0.
+checker: scoreboard timer_sb
+example: example_irq_timing
+open_questions: ''
+approved_by: ''
+approval_date: ''
+reject_note: ''

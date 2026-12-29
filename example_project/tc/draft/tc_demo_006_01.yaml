@@ -1,0 +1,17 @@
+req: REQ-DEMO-006
+req_text: |
+  The status interface shall send the constant packet A5 01 3C E2 with a period of 2 us (+/-5%). The first packet shall start within 2.1 us after the end of reset.
+stimulus: |
+  1. Wait for 10 packets after reset.
+  2. Wait for 10 more packets while there is register traffic (random writes and reads of PERIOD).
+  3. Apply a reset of random length while packets flow, then wait for 10 packets.
+expected: |
+  - The content of every packet is A5 01 3C E2.
+  - The time from the start of one packet to the start of the next is between 1.9 us and 2.1 us.
+  - After every reset the first packet starts within 2.1 us.
+checker: subscriber status_sub
+example: example_constant_packet
+open_questions: ''
+approved_by: ''
+approval_date: ''
+reject_note: ''
