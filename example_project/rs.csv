@@ -1,11 +1,25 @@
+Demo timer, requirement specification (made-up);;;
+;;;
 ID;Text;DAL;Method
-;1. Timer (made-up);;
+;1. Interfaces;;
+;clk: clock input, 100 MHz;;
+;irq: output, 1 = interrupt request to the processor;;
+;status interface: serial output, sends a constant packet;;
+;2. Registers;;
+;CTRL: address 0x0, bit 0 = EN, bit 1 = IRQ_EN;;
+;PERIOD: address 0x4, bits [15:0] = number of clock cycles;;
+;STATUS: address 0x8, bit 0 = DONE, writing 1 clears it;;
+;COUNT: address 0xC, bits [15:0] = counter, read only;;
+;3. Timer;;
 REQ-DEMO-001;Bits [15:0] of the PERIOD register shall be readable and writable, and shall be 0 after reset. Bits [31:16] shall always read 0.;A;Test
 REQ-DEMO-002;When CTRL.EN is written from 0 to 1, STATUS.DONE shall become 1 after the number of clock cycles in the PERIOD register.;A;Test
 REQ-DEMO-003;"When CTRL.IRQ_EN is 1 and STATUS.DONE becomes 1, the irq output shall become 1 within 2 clock cycles.
 While STATUS.DONE is 0, the irq output shall be 0.";A;Test
 REQ-DEMO-004;An access to an address other than the defined register addresses (0x0, 0x4, 0x8, 0xC) shall return an error response and shall not change the content of any register.;B;Test
+;4. Status interface;;
 REQ-DEMO-006;The status interface shall send the constant packet A5 01 3C E2 with a period of 2 us (+/-5%). The first packet shall start within 2.1 us after the end of reset.;A;Test
 REQ-DEMO-007;The time between the start of the first byte and the last byte of the status packet shall be at most 200 ns.;A;Test
+;5. Other;;
 REQ-DEMO-008;The CTRL.IRQ_EN bit shall be readable and writable, and shall be 0 after reset.;B;Test
 REQ-DEMO-005;The timer shall expire in a reasonable time.;C;Test
+REQ-DEMO-009;The design shall use at most 60% of the logic cells of the FPGA.;C;Analysis

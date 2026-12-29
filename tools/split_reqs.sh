@@ -1,83 +1,93 @@
 #!/usr/bin/env bash
-# split_reqs.sh <list.csv>                          lists the columns
-# split_reqs.sh <list.csv> <ID column> <text column> writes each requirement to req/<ID>.txt
-#   Column: name in the header or its number. Save as "CSV UTF-8" in Excel; the separator (; or ,) is found automatically.
-#   Other columns that are not empty go to req/<ID>.extra as "header: value" (DAL, verification method...).
+# split_reqs.sh <rs.csv>                           shows the first rows with the numbers of the columns
+# split_reqs.sh <rs.csv> <ID column> <text column> [<column>=<value>]
+#                                                  writes each requirement of the RS to req/<ID>.txt
+#   Column: its name in the header or its number. Save as "CSV UTF-8" in Excel; the separator is found automatically.
+#   If one cell has the ID and then the text, give the same column twice.
+#   <column>=<value>: only these rows are requirements, e.g. "Type=Requirement" if headings and notes have an ID, too.
+#   Other columns go to req/<ID>.extra as "header: value" (DAL, verification method...).
+#   Rows without an ID (headings, interface definitions, notes) are kept in req/rows.tsv: a requirement often needs them.
 #   A script carries the text, not a model, so it stays the same word for word.
-#   Run it again when the list changes: it prints the requirements that changed and the test cases they affect.
+#   If the RS is in several lists (one per sheet), run it once for each file.
+#   Run it again when the RS changes: it prints the requirements that changed and the test cases they affect.
 . "$(dirname "$0")/common.sh"
-[ $# -eq 1 ] || [ $# -eq 3 ] || die 'Usage: %s' 'tools/split_reqs.sh <list.csv> [<ID column> <text column>]'
+[ $# -eq 1 ] || [ $# -eq 3 ] || [ $# -eq 4 ] || die 'Usage: %s' 'tools/split_reqs.sh <rs.csv> [<ID column> <text column> [<column>=<value>]]'
 [ -f "$1" ] || die '%s does not exist' "$1"
 tmp=$(mktemp -d) || exit 1; trap 'rm -rf "$tmp"' EXIT
-# The plain "CSV" of Excel is written in cp1254 on a Turkish Windows
-if iconv -f UTF-8 -t UTF-8 "$1" > "$tmp/list" 2>/dev/null; then :; else
-  iconv -f CP1254 -t UTF-8 "$1" > "$tmp/list" || die "the character encoding is not clear, save it as 'CSV UTF-8' in Excel"
-  say 'Note: the file was not UTF-8, it was read as Windows-1254. Check the special characters below req/.'
+csv_table "$1" "$tmp/table"
+[ $# -ge 3 ] || { for_model; csv_preview "$tmp/table"; exit 0; }
+read -r head ki km < <(csv_header "$tmp/table" "$2" "$3") || { csv_preview "$tmp/table"; die "there is no row with the columns '%s' and '%s' among the first 30. The rows above show the columns" "$2" "$3"; }
+only=0; value=''
+if [ $# -eq 4 ]; then
+  case "$4" in ?*=?*) value=${4#*=} ;; *) die 'Usage: %s' 'tools/split_reqs.sh <rs.csv> <ID column> <text column> "<column>=<value>"' ;; esac
+  only=$(H="$head" C="${4%%=*}" awk -F'\t' "$AWK_TEXT"'NR == ENVIRON["H"] + 0 { for (i = 1; i <= NF; i++) if (tolower(flat($i)) == tolower(flat(ENVIRON["C"]))) { print i; exit } }' "$tmp/table")
+  case "${4%%=*}" in *[!0-9]*) ;; *) only=${4%%=*} ;; esac
+  [ -n "$only" ] || die "there is no column '%s'" "${4%%=*}"
 fi
-MISSING_COL='ERROR: column not found. Headers:'; TWICE='ERROR: %s is in the list twice'; SKIPPED='skipped, line %d: ID="%s" text="%s"'; COUNTED='%d requirements read, %d lines skipped'
-if [ "$SCREEN_OUT" = 1 ]; then MISSING_COL=$(local_text "$MISSING_COL"); TWICE=$(local_text "$TWICE"); SKIPPED=$(local_text "$SKIPPED"); COUNTED=$(local_text "$COUNTED"); fi
-mkdir -p "$tmp/req"
-IDS="${2:-}" TXS="${3:-}" TARGET="$tmp/req" PATTERN="^($REQ_PATTERN)\$" MISSING_COL="$MISSING_COL" TWICE="$TWICE" SKIPPED="$SKIPPED" COUNTED="$COUNTED" awk '
-  BEGIN { RS = "\001" }
-  function cell_end() { h[++c] = s; s = "" }
-  function trim(x) { gsub(/^[ \t\r\n]+|[ \t\r\n]+$/, "", x); return x }
-  function column(name,   i) { if (name ~ /^[0-9]+$/) return name + 0; for (i = 1; i <= nb; i++) if (b[i] == name) return i; return 0 }
-  function line_end(   i, id, m, f) {
-    cell_end(); line++
-    if (line == 1) {
-      nb = c; for (i = 1; i <= c; i++) b[i] = trim(h[i])
-      if (ENVIRON["IDS"] == "") { for (i = 1; i <= nb; i++) print i ": " b[i]; exit }
-      ki = column(ENVIRON["IDS"]); km = column(ENVIRON["TXS"])
-      if (!ki || !km) { print ENVIRON["MISSING_COL"]; for (i = 1; i <= nb; i++) print "  " i ": " b[i]; code = 1; exit }
-    } else {
-      id = trim(h[ki]); m = trim(h[km]); gsub(/\r/, "", m)
-      if (id ~ ENVIRON["PATTERN"] && id !~ /\// && m != "") {
-        if (id in known) { printf ENVIRON["TWICE"] "\n", id; code = 1 }
-        known[id] = 1; n_read++
-        f = ENVIRON["TARGET"] "/" id ".txt"; print m > f; close(f)
-        f = ENVIRON["TARGET"] "/" id ".extra"
-        for (i = 1; i <= c; i++) if (i != ki && i != km && trim(h[i]) != "") { x = trim(h[i]); gsub(/[\r\n]+/, " ", x); print b[i] ": " x > f }
-        close(f)
-      } else if (id != "" || m != "") { n_skip++; if (n_skip <= 10) printf ENVIRON["SKIPPED"] "\n", line, id, substr(m, 1, 60) }
-    }
-    for (i in h) delete h[i]; c = 0
-  }
-  { n = length($0); i = 1
-    if (substr($0, 1, 3) == "\357\273\277") i = 4                      # BOM
-    p = index($0, "\n"); head = substr($0, 1, p ? p : n)
-    ns = gsub(/;/, ";", head); nc = gsub(/,/, ",", head); sep = (ns >= nc ? ";" : ",")
-    for (; i <= n; i++) {
-      ch = substr($0, i, 1)
-      if (quoted) { if (ch == "\"") { if (substr($0, i + 1, 1) == "\"") { s = s "\""; i++ } else quoted = 0 } else s = s ch }
-      else if (ch == "\"") quoted = 1
-      else if (ch == sep) cell_end()
-      else if (ch == "\n") line_end()
-      else if (ch != "\r") s = s ch
-    }
-    if (s != "" || c > 0) line_end()
-  }
-  END { if (ENVIRON["IDS"] != "" && !code) printf ENVIRON["COUNTED"] "\n", n_read, n_skip; exit code + 0 }' "$tmp/list" || exit 1
-[ $# -eq 3 ] || exit 0
+list=$(list_name "$1"); mkdir -p "$tmp/req" req log/archive
+LIST="$list" H="$head" KI="$ki" KM="$km" TARGET="$tmp/req" OUT="$tmp" ONLY="$only" VALUE="$value" PATTERN="^($REQ_PATTERN)\$" START="^[[(]?($REQ_PATTERN)" awk -F'\t' "$AWK_TEXT"'
+  BEGIN { h = ENVIRON["H"] + 0; ki = ENVIRON["KI"] + 0; km = ENVIRON["KM"] + 0; only = ENVIRON["ONLY"] + 0; value = "^(" tolower(ENVIRON["VALUE"]) ")$" }
+  NR == h { for (i = 1; i <= NF; i++) name[i] = flat($i) }
+  NR <= h { next }
+  { id = $ki; m = $km; all = ""
+    if (ki == km && match(id, ENVIRON["START"])) {      # "REQ-001: The timer shall ...", "[REQ-001] The timer shall ..."
+      id = substr($ki, 1, RLENGTH); m = substr($ki, RLENGTH + 1); sub(/^[[(]/, "", id); sub(/^[])]/, "", m); sub(/^[ \036]*([:.-]|\342\200\223|\342\200\224)?[ \036]+/, "", m)
+    } else if (ki == km) id = ""
+    for (i = 1; i <= NF; i++) if ($i != "") all = all (all == "" ? "" : " | ") flat($i)
+    if (all == "") next
+    ok = (id ~ ENVIRON["PATTERN"] && id !~ /\// && m != "" && (!only || tolower(flat($only)) ~ value))
+    printf "%s\t%d\t%s\t%s\n", ENVIRON["LIST"], NR, (ok ? id : "-"), (ok ? flat(m) : all) > (ENVIRON["OUT"] "/rows")
+    if (!ok) { if (id != "" && !(only && tolower(flat($only)) !~ value)) printf "%d\t%s\t%s\n", NR, cut(flat(id), 60), cut(flat(m), 60) > (ENVIRON["OUT"] "/odd"); next }
+    if (id in known) { if (known[id] != flat(m)) print id > (ENVIRON["OUT"] "/twice"); next }
+    known[id] = flat(m); f = ENVIRON["TARGET"] "/" id ".txt"; x = m; gsub(/\036/, "\n", x); print x > f; close(f)
+    f = ENVIRON["TARGET"] "/" id ".extra"
+    for (i = 1; i <= NF; i++) if (i != ki && i != km && i != only && $i != "") print (name[i] == "" ? "column " i : name[i]) ": " flat($i) > f
+    print "RS row: " NR > f; close(f) }' "$tmp/table"
+touch "$tmp/rows" "$tmp/odd" "$tmp/twice"
+while IFS= read -r r; do say 'ERROR: %s is in the list twice with different texts' "$r"; done < "$tmp/twice"
+[ -s "$tmp/twice" ] && exit 1
+read_n=$(awk -F'\t' '$3 != "-"' "$tmp/rows" | wc -l)
+[ "$read_n" -gt 0 ] || { csv_preview "$tmp/table"; die "no requirement found: no cell of the column '%s' matches REQ_PATTERN in settings.sh (%s)" "$2" "$REQ_PATTERN"; }
+say '%s requirements read, %s other rows (headings, definitions) kept in %s' "$read_n" "$(awk -F'\t' '$3 == "-"' "$tmp/rows" | wc -l)" 'req/rows.tsv'
+head -10 "$tmp/odd" | while IFS=$'\t' read -r n id text; do say "not read as a requirement, row %s: ID='%s' text='%s'" "$n" "$id" "$text"; done
+[ "$(wc -l < "$tmp/odd")" -le 10 ] || say '... and %s more rows like this' "$(( $(wc -l < "$tmp/odd") - 10 ))"
 
-mkdir -p req log
 new=0; changed=''; removed=''
 for f in "$tmp"/req/*.txt; do
-  [ -f "$f" ] || continue
   a=$(basename "$f")
   if [ ! -f "req/$a" ]; then new=$((new + 1))
   elif ! cmp -s "$f" "req/$a"; then changed="$changed ${a%.txt}"; fi
 done
-for f in req/*.txt; do [ -f "$f" ] && [ ! -f "$tmp/req/$(basename "$f")" ] && removed="$removed $(basename "$f" .txt)"; done
-cp "$tmp"/req/* req/ 2>/dev/null
+# The new list replaces the one it is a new version of. No longer in the RS: it was in the old one, and is in no list now
+touch req/rows.tsv; csv_replaced req/rows.tsv "$tmp/rows" "$list" > "$tmp/old"
+while IFS= read -r o; do [ "$o" = "$list" ] || say '%s replaces %s (most of the requirements are the same)' "$list" "$o"; done < "$tmp/old"
+O="$tmp/old" KEEP="$tmp/keep" awk -F'\t' 'BEGIN { while ((getline x < ENVIRON["O"]) > 0) old[x] = 1; printf "" > ENVIRON["KEEP"] }
+  $1 in old { if ($3 != "-") print $3; next } { print > ENVIRON["KEEP"] }' req/rows.tsv | sort -u > "$tmp/before"
+[ -s req/rows.tsv ] || for f in req/*.txt; do [ -f "$f" ] && basename "$f" .txt; done > "$tmp/before"       # files from before req/rows.tsv was used
+while IFS= read -r r; do
+  [ -f "$tmp/req/$r.txt" ] || cut -f3 "$tmp/keep" | grep -q -x -F -- "$r" || removed="$removed $r"
+done < "$tmp/before"
+cat "$tmp/keep" "$tmp/rows" > req/rows.tsv
+cp "$tmp"/req/* req/
 say 'new: %s, changed: %s, no longer in the list: %s' "$new" "$(printf '%s' "$changed" | wc -w)" "$(printf '%s' "$removed" | wc -w)"
 affected() { local y; for y in tc/*/*.yaml; do [ -f "$y" ] && req_ids "$y" | grep -q -x -F -- "$1" && printf ' %s' "$(tc_name "$y")"; done; }
+work=0
 for r in $changed $removed; do
-  a=$(affected "$r"); a=${a:- -}
-  f='%s changed. Affected test cases:%s'; case " $removed " in *" $r "*) f='%s is no longer in the list. Affected test cases:%s' ;; esac
+  a=$(affected "$r"); [ -n "$a" ] && work=1; a=${a:- -}
+  f='%s changed. Affected test cases:%s'
+  case " $removed " in *" $r "*) f='%s is no longer in the list. Affected test cases:%s'; mv "req/$r.txt" "log/archive/$r.removed_$(date +%Y%m%d).txt"; rm -f "req/$r.extra" ;; esac
   say "$f" "$r" "$a"
   # shellcheck disable=SC2059
   { printf '%s ' "$(now)"; printf "$f\n" "$r" "$a"; } >> log/req_changes.txt
 done
-[ -z "$changed$removed" ] || say 'To rework the affected ones: %s' './reject.sh <tc> R10 "requirement changed"'
+stale=''; for y in tc/*/*.yaml; do [ -f "$y" ] && [ -n "$(rs_quoted "$y" stale)" ] && stale="$stale $(tc_name "$y")"; done
+if [ -n "$stale" ]; then work=1
+  f='a definition row of the RS that is quoted in a test case has changed. Affected test cases:%s'; say "$f" "$stale"
+  # shellcheck disable=SC2059
+  { printf '%s ' "$(now)"; printf "$f\n" "$stale"; } >> log/req_changes.txt
+fi
+[ "$work" = 0 ] || say 'To rework the affected ones: %s' './reject.sh <tc> R10 "requirement changed"'
 n=$(cat req/*.txt 2>/dev/null | turkish | wc -l)
 [ "$n" = 0 ] || say 'NOTE: %s line(s) of the requirement texts are not in English. They are copied as they are into test cases and review packets.' "$n"
+if vp_there; then tools/split_vp.sh --compare; else say 'Next: %s' 'tools/split_vp.sh <vp.csv>'; fi
+exit 0

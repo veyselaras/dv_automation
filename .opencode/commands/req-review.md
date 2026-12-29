@@ -6,7 +6,7 @@ Review the requirement below with the eyes of the engineer who will write its te
 
 !`tools/draft.sh --show $1`
 
-Look for the answers to these questions ONLY in the text. If the answer is not in the text, that is a problem:
+Look for the answers to these questions ONLY in the text of the requirement and in the other rows of the RS above. If the answer is in none of them, that is a problem:
 1. Is the trigger complete: which signal or register, which value, which mode?
 2. Is the expected result measurable: which output, which value?
 3. If a time is needed, is it given, with its unit and the moment it starts from? For periodic sending: is there a tolerance, is the period measured from start to start, when does the first one begin?

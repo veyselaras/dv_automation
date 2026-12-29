@@ -96,7 +96,7 @@ yaml_set_block() {  # <file> <field> <text file>: writes the text word for word 
     END { if (!done) put() }' "$1" > "$tmp" && cat "$tmp" > "$1"
   rm -f "$tmp"
 }
-FIELDS='req req_text stimulus expected checker example open_questions approved_by approval_date reject_note'
+FIELDS='req req_text vp_test stimulus expected checker example open_questions approved_by approval_date reject_note'
 one_line() { tr -s ' \t\r\n' ' ' | sed -e 's/^ //' -e 's/ $//'; }
 
 # ---------------------------------------------------------- Test case --------
@@ -127,11 +127,147 @@ csv_add() {  # <file> <header> <field...>
   if [ ! -s "$file" ]; then printf '\357\273\277%s\n' "${header//;/$CSV_SEP}" > "$file"; fi
   for a in "$@"; do
     a=$(printf '%s' "$a" | tr '\r\n\t"' "   '")
+    case "$a" in [=@+-]?*) case "${a#?}" in *[!0-9.,]*) a=" $a" ;; esac ;; esac      # Excel would take it for a formula
     line="$line$CSV_SEP\"$a\""
   done
   printf '%s\n' "${line#"$CSV_SEP"}" >> "$file"
 }
+# A list exported from Excel or DOORS: encoding, separator (; , or tab), quotes and line breaks inside cells are handled here.
+csv_table() {  # <file.csv> <target>: one line per row, cells separated by tabs, a line break inside a cell becomes \036
+  local enc=UTF-8 sep
+  case "$(head -c 2 "$1" | od -An -tx1 | tr -d ' \n')" in
+    504b) die '%s is an Excel file. Save the sheet as "CSV UTF-8" first' "$1" ;;
+    fffe|feff) enc=UTF-16 ;;                                                     # "Unicode text" of Excel
+    *) iconv -f UTF-8 -t UTF-8 "$1" > /dev/null 2>&1 || { enc=CP1254             # the plain "CSV" of Excel on a Turkish Windows
+         say 'Note: %s is not UTF-8, it was read as Windows-1254. Check the special characters.' "$1"; } ;;
+  esac
+  iconv -f "$enc" -t UTF-8 "$1" | sed '1s/^\xef\xbb\xbf//' > "$2.utf8" || die "the character encoding is not clear, save it as 'CSV UTF-8' in Excel"
+  # The separator is the character that is there equally often in most rows
+  sep=$(awk 'BEGIN { split("; , \t", c, " "); c[3] = "\t" }
+    { n = length($0); for (i = 1; i <= n; i++) { x = substr($0, i, 1); if (x == "\"") q = !q; else if (!q) for (k = 1; k <= 3; k++) if (x == c[k]) m[k]++ } }
+    !q { for (k = 1; k <= 3; k++) { if (m[k] > 0 && ++f[k, m[k]] > top[k]) top[k] = f[k, m[k]]; m[k] = 0 } if (++rows == 60) exit }
+    END { best = 1; for (k = 2; k <= 3; k++) if (top[k] > top[best]) best = k; print best }' "$2.utf8")
+  SEP="$sep" awk 'BEGIN { split("; ,", c, " "); sep = (ENVIRON["SEP"] == 3 ? "\t" : c[ENVIRON["SEP"]]) }
+    # Characters that Word and Excel put in and nobody sees: no-break space and hyphen, zero-width space, soft hyphen
+    function cell() { gsub(/\302\240|\t/, " ", s); gsub(/\342\200\221/, "-", s); gsub(/\342\200\213|\357\273\277|\302\255/, "", s); gsub(/^[ \036]+|[ \036]+$/, "", s); row = row (nc++ ? "\t" : "") s; s = "" }
+    { gsub(/\r/, ""); n = length($0)
+      for (i = 1; i <= n; i++) {
+        x = substr($0, i, 1)
+        if (q) { if (x != "\"") s = s x; else if (substr($0, i + 1, 1) == "\"") { s = s x; i++ } else q = 0 }
+        else if (x == "\"") q = 1
+        else if (x == sep) cell()
+        else s = s x
+      }
+      if (q) s = s "\036"; else { cell(); print row; row = ""; nc = 0 } }
+    END { if (q) { cell(); print row } }' "$2.utf8" > "$2"
+  rm -f "$2.utf8"
+}
+AWK_TEXT='  function flat(x) { gsub(/[ \035\036]+/, " ", x); return x }
+  function cut(x, n) { if (length(x) <= n) return x; x = substr(x, 1, n); sub(/[\300-\377][\200-\277]*$/, "", x); return x "..." }
+  function rows(kind, list, row) { return kind " row " row (ENVIRON["SEVERAL"] + 0 > 1 ? " of " list : "") }      # "RS row 14", "RS row 14 of uart.csv"
+'
+csv_preview() {  # <table>: the first rows and at most 3 rows of each kind (the same cells filled), with the numbers of the columns
+  awk -F'\t' "$AWK_TEXT"'
+    { kind = ""; for (i = 1; i <= NF; i++) if ($i != "") { filled[i]++; kind = kind " " i; if (i > last) last = i } else kind = kind " -"
+      if (kind ~ /[0-9]/) used++
+      if (shown < 16 && kind ~ /[0-9]/ && (NR <= 4 || seen[kind]++ < 3)) { shown++; printf "row %d:", NR; for (i = 1; i <= NF; i++) if ($i != "") printf "  [%d] %s", i, cut(flat($i), 90); print "" } }
+    END { printf "rows: %d, filled cells per column:", used; for (i = 1; i <= last; i++) printf " [%d] %d", i, filled[i]; print "" }' "$1"
+}
+csv_header() {  # <table> <column> <column>: "<header row> <number> <number>". A column is given by its name or its number
+  A="$2" B="$3" PATTERN="$REQ_PATTERN" awk -F'\t' "$AWK_TEXT"'
+    function find(x,   i) { if (x ~ /^[0-9]+$/) return x + 0; for (i = 1; i <= NF; i++) if (tolower(flat($i)) == tolower(flat(x))) return i; return 0 }
+    function data(x) { return !named && x ~ ENVIRON["PATTERN"] && x ~ /[0-9]/ }
+    BEGIN { named = (ENVIRON["A"] ENVIRON["B"] !~ /^[0-9]+$/) }
+    NR > 30 { exit }
+    { a = find(ENVIRON["A"]); b = find(ENVIRON["B"])
+      if (a && b && $a != "" && $b != "") { print (data($a) || data($b) ? NR - 1 : NR), a, b; exit } }' "$1"
+}
+list_name() { basename "$1" | tr -c 'A-Za-z0-9_.\n-' '_'; }      # <file>: name of a list in the tables below req/ and vp/
+csv_replaced() {  # <table> <new rows> <list>: lists in the table that the new one replaces: the same name, or more than half of its names in column 3
+  awk -F'\t' -v l="$3" 'FNR == 1 { part++ } part == 1 { new[$3] = 1; next }
+    $3 != "-" && !(($1, $3) in s) { s[$1, $3] = 1; n[$1]++; if ($3 in new) k[$1]++ } END { for (a in n) if (a == l || 2 * k[a] > n[a]) print a }' "$2" "$1"
+}
+csv_write() {  # <file> <header>: rows with tabs from stdin, the same format as csv_add. \036 becomes a line break inside the cell
+  { printf '\357\273\277%s\n' "${2//;/$CSV_SEP}"
+    tr '\r"' " '" | S="$CSV_SEP" awk -F'\t' '{ l = ""
+      for (i = 1; i <= NF; i++) { if ($i ~ /^[=@+-]./ && $i !~ /^.[0-9.,]+$/) $i = " " $i; gsub(/\036/, "\n", $i); l = l (i > 1 ? ENVIRON["S"] : "") "\"" $i "\"" }
+      print l }'; } > "$1"
+}
+
 csv_read() { [ -f "$1" ] && sed -e 1d -e 's/\r$//' -e 's/^"//' -e 's/"$//' -e "s/\"$CSV_SEP\"/"$'\t'"/g" "$1"; }  # tab-separated fields
+
+# --------------------------------------------------------- RS and VP ---------
+# RS: requirement specification, the source. VP: verification procedure, says which test covers which requirement; it can be wrong.
+# req/rows.tsv: list, row, requirement ID or "-", text. Every row of the RS, also headings and interface definitions
+# vp/rows.tsv:  list, row, test, requirement IDs or "-", text. vp/map.tsv: test, requirement ID. vp/tests.tsv: test, its file below vp/
+no_test() { [ -n "$NO_TEST" ] && grep -q -E -- "$NO_TEST" "req/$1.extra" 2>/dev/null; }      # <req id>: verified by analysis or inspection, not by a test
+rs_lists() { cut -f1 req/rows.tsv 2>/dev/null | sort -u | wc -l; }
+rs_related() {  # <req id>: rows of the RS that belong to it: headings and definitions next to it, and rows that use the same names
+  [ -s req/rows.tsv ] || return 0
+  R="$1" SEVERAL="$(rs_lists)" PATTERN="$REQ_PATTERN" awk -F'\t' "$AWK_TEXT"'
+    function heading(x) { return x ~ /^[0-9]+(\.[0-9]+)*[.)]?[ ]+[A-Z]/ && x !~ /[=;:]/ && split(x, tmp2, " ") <= 9 }
+    function has(x, w,   p, a, b) { while ((p = index(x, w))) { a = (p == 1 ? "" : substr(x, p - 1, 1)); b = substr(x, p + length(w), 1)
+        if (a !~ /[A-Za-z0-9_]/ && b !~ /[A-Za-z0-9_]/) return 1; x = substr(x, p + length(w)) } return 0 }
+    { n++; list[n] = $1; row[n] = $2; id[n] = $3; text[n] = $4; at[$3] = n; if ($3 == ENVIRON["R"]) me = n }
+    END { if (!me) exit
+      for (i = me - 1; i > 0 && i >= me - 3 && id[i] == "-" && list[i] == list[me]; i--) { take[i] = 9; if (heading(text[i])) break }
+      for (i = me + 1; i <= n && i <= me + 3 && id[i] == "-" && list[i] == list[me] && !heading(text[i]); i++) take[i] = 9
+      for (i = me - 1; i > 0 && list[i] == list[me]; i--) if (id[i] == "-" && heading(text[i])) { take[i] = 9; break }                # title of the section
+      for (i = 1; i <= n; i++) if (id[i] == "-" && match(text[i], /^[A-Za-z_][A-Za-z0-9_]+/)) {       # a row that defines a name of the text: "irq: output ..."
+        w = substr(text[i], 1, RLENGTH); if (length(w) > 2 && tolower(w) !~ /^(the|this|that|these|all|and|for|when|where|with|each|any|note|notes|see|shall|not|general|table|figure|section)$/ &&
+            (w ~ /[a-z]/ ? has(tolower(text[me]), tolower(w)) : has(text[me], w))) take[i] += 5 }
+      s = text[me]                                                       # other requirements that the text names
+      while (match(s, ENVIRON["PATTERN"])) { w = substr(s, RSTART, RLENGTH); s = substr(s, 1, RSTART - 1) " " substr(s, RSTART + RLENGTH); if (w in at && at[w] != me) take[at[w]] = 8 }
+      # Names: STATUS, UART_TX, msgLen, Table 5. The fewer rows have the name, the more it says
+      while (match(s, /(Table|Figure|Section|Message|Tablo)[ ]+[0-9][0-9.]*|[A-Za-z0-9_]+/)) {
+        w = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH); sub(/\.$/, "", w)
+        if (w in seen || length(w) < 3 || w ~ /^[0-9]+$/ || w ~ /^(SHALL|MUST|NOT|AND|WHEN|THE)$/) continue
+        if (!(w ~ /^[A-Z][A-Z0-9_]+$/ || w ~ /_/ || w ~ /[a-z][A-Z]/ || w ~ / / || w ~ /^0x[0-9A-Fa-f]+$/)) continue
+        seen[w] = 1; hits = 0
+        for (i = 1; i <= n; i++) if (i != me && has(text[i], w)) tmp[++hits] = i
+        if (hits <= 12) for (k = 1; k <= hits; k++) take[tmp[k]] += 1 / hits
+      }
+      for (left = 10; left > 0; left--) {
+        best = 0; for (i in take) if (!(i in out) && (!best || take[i] > take[best] || (take[i] == take[best] && i + 0 < best + 0))) best = i
+        if (!best) break
+        out[best] = 1
+      }
+      for (i = 1; i <= n; i++) if (i in out) print rows("RS", list[i], row[i]) (id[i] == "-" ? "" : " (" id[i] ")") ": " cut(text[i], 500)
+    }' req/rows.tsv
+}
+# A test case may use a value from another row of the RS (register table, message format). It names the row, "RS row 14", and a script
+# copies the text of the row into req_text as "[RS row 14] text". The text is what counts: if rows are added to the RS later, it is still found
+rs_named() {  # <yaml>: one line per row, "RS rows 9 and 11" becomes two
+  { yaml_get "$1" stimulus; yaml_get "$1" expected; } | grep -oE 'RS (row [0-9]+|rows [0-9]+((, | and |, and | & )[0-9]+)*)( of [A-Za-z0-9_.-]*[A-Za-z0-9_-])?' |
+  awk '{ of = ""; if (match($0, / of .*/)) { of = substr($0, RSTART); $0 = substr($0, 1, RSTART - 1) }
+    while (match($0, /[0-9]+/)) { print "RS row " substr($0, RSTART, RLENGTH) of; $0 = substr($0, RSTART + RLENGTH) } }' | sort -u -t' ' -k3,3n -k5,5
+}
+rs_quoted() {  # <yaml> <new|stale|missing>: lines for req_text, quoted lines whose text is no longer in the RS, named rows without a quote
+  { yaml_get "$1" req_text | sed -n 's/^\[\(RS row [^]]*\)\] /Q\t\1\t/p'; rs_named "$1" | sed 's/^/N\t/'; } |
+  MODE="$2" T=req/rows.tsv awk -F'\t' '
+    BEGIN { while ((getline l < ENVIRON["T"]) > 0) { split(l, a, "\t"); there[a[4]] = 1; at["RS row " a[2] " of " a[1]] = a[4]; if (!(("RS row " a[2]) in at)) at["RS row " a[2]] = a[4] } }
+    $1 == "Q" { if (!($3 in there)) { if (ENVIRON["MODE"] == "stale") print $2 } else quote[$2] = $3; have[$2] = 1; next }
+    ENVIRON["MODE"] == "missing" { if (!($2 in have)) print $2 }
+    ENVIRON["MODE"] == "new" { if ($2 in quote) print "[" $2 "] " quote[$2]; else if ($2 in at) print "[" $2 "] " at[$2] }'
+}
+rs_row() { T="$1" awk -F'\t' '("RS row " $2) == ENVIRON["T"] || ("RS row " $2 " of " $1) == ENVIRON["T"] { f = 1; exit } END { exit !f }' req/rows.tsv 2>/dev/null; }      # <RS row N>: is it there
+for_model() {  # call it before texts of the RS, the VP or a test case are printed: if they go to a model and not to a terminal, the model must be inside
+  if [ -t 1 ] || [ "${FORCE_UI:-0}" = 1 ] || model_closed; then return; fi
+  printf 'STOP: %s\nDo nothing else, only tell the user this reason.\n' "$L_REASON"; exit 1
+}
+vp_there() { [ -s vp/tests.tsv ]; }
+vp_tests() { cut -f1 vp/tests.tsv 2>/dev/null; }
+vp_file()  { N="$1" awk -F'\t' '$1 == ENVIRON["N"] || $2 == ENVIRON["N"] || $2 == ENVIRON["N"] ".txt" { print "vp/" $2; exit }' vp/tests.tsv 2>/dev/null; }   # <VP test>
+vp_of()    { R="$1" awk -F'\t' '$2 == ENVIRON["R"] { print $1 }' vp/map.tsv 2>/dev/null; }      # <req id>: VP tests it is under
+vp_reqs()  { T="$1" awk -F'\t' '$1 == ENVIRON["T"] { print $2 }' vp/map.tsv 2>/dev/null; }      # <VP test>: its requirements
+vp_state() {  # <yaml>: how the test case and the VP fit together: NONE (no VP or no field), NEW, UNKNOWN, OK, or MISSING <requirements the VP does not list there>
+  local t r gap=''; t=$(yaml_get "$1" vp_test | one_line)
+  if ! vp_there || [ -z "$t" ]; then echo NONE; return; fi
+  case "$t" in 'NEW '*) echo NEW; return ;; esac
+  vp_tests | grep -q -x -F -- "$t" || { echo UNKNOWN; return; }
+  for r in $(req_ids "$1"); do vp_reqs "$t" | grep -q -x -F -- "$r" || gap="$gap $r"; done
+  if [ -n "$gap" ]; then echo "MISSING$gap"; else echo OK; fi
+}
 
 # ----------------------------------------------------------- Commands --------
 vm_run() {  # <seconds> <command>: runs make commands here, or in the VM over SSH
@@ -242,10 +378,10 @@ run_seed() {  # <tc> <seed> <target log> <req ids> <source>: runs, keeps the log
 # ------------------------------------------------------------ Language -------
 # Evidence is English only. Finds Turkish letters, and Turkish words written without them (tr/words.txt).
 # Names of people and the words in LANG_ALLOW are accepted.
-people() {  # names that appear in the records
+people() {  # names that appear in the records: persons, and tests of the VP
   { person; echo
     csv_read log/accepted.csv | cut -f4; csv_read log/independent_review.csv | cut -f3; csv_read checker_locks.csv | cut -f5
-    cat tc/*/*.yaml 2>/dev/null | sed -n "s/^approved_by:[ \t]*//p" | tr -d "\"'\r"; } 2>/dev/null | sort -u | grep '...'
+    cat tc/*/*.yaml 2>/dev/null | sed -n -e "s/^approved_by:[ \t]*//p" -e "/^vp_test:[ \t]*.\{0,1\}NEW /!s/^vp_test:[ \t]*//p" | tr -d "\"'\r"; } 2>/dev/null | sort -u | grep '...'
 }
 turkish() {  # stdin: prints "<line>: <word>: <text>" for each line with Turkish text; exit code 0 if there is any
   PEOPLE="$(people)" ALLOW="$LANG_ALLOW" WORDS="$ROOT/tr/words.txt" awk '
@@ -291,7 +427,7 @@ manifest() {  # <path pattern to leave out>
   # shellcheck disable=SC2086
   { find $RTL_DIRS $TB_DIRS -type f \( -name '*.sv' -o -name '*.svh' -o -name '*.v' -o -name '*.vh' -o -name '*.vhd' \
          -o -name '*.vhdl' -o -name '*.sva' \) -printf '%p %s %T@\n'
-    find tests prompt req .opencode tools ./*.sh AGENTS.md opencode.json opencode.jsonc Makefile checker_locks.csv -type f -printf '%p %s %T@\n'
+    find tests prompt req vp .opencode tools ./*.sh AGENTS.md opencode.json opencode.jsonc Makefile checker_locks.csv -type f -printf '%p %s %T@\n'
   } 2>/dev/null | grep -v -E "^(tests/rejected/[^ ]*|$1${GUARD_EXCLUDE:+|$GUARD_EXCLUDE}) " | sort -u
 }
 changed_outside() {  # <earlier manifest> <allowed path pattern>: files that changed without permission
@@ -305,12 +441,65 @@ changed_outside() {  # <earlier manifest> <allowed path pattern>: files that cha
 # --------------------------------------------------------- OpenCode ---------
 oc_version() { "$OPENCODE" --version 2>/dev/null < /dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1; }
 
+json_flat() {  # <file>: one line per value, "policies.0.effect<TAB>deny". Comments (jsonc) are allowed
+  awk 'BEGIN { RS = "\001" }
+    function put(v,   i, p) { for (i = 1; i <= d; i++) p = p (i > 1 ? "." : "") key[i]; print p "\t" v }
+    { n = length($0)
+      for (i = 1; i <= n; i++) {
+        c = substr($0, i, 1)
+        if (c == "/" && substr($0, i + 1, 1) == "/") { while (i <= n && substr($0, i, 1) != "\n") i++ }
+        else if (c == "/" && substr($0, i + 1, 1) == "*") i += index(substr($0, i + 2), "*/") + 2
+        else if (c == "\"") {
+          s = ""; for (i++; i <= n && (c = substr($0, i, 1)) != "\""; i++) { if (c == "\\") { i++; c = substr($0, i, 1) } s = s c }
+          if (type[d] == "{" && !value) key[d] = s; else put(s)
+        }
+        else if (c == "{" || c == "[") { d++; type[d] = c; key[d] = (c == "[" ? 0 : ""); value = 0 }
+        else if (c == "}" || c == "]") { d--; value = 0 }
+        else if (c == ":") value = 1
+        else if (c == ",") { value = 0; if (type[d] == "[") key[d]++ }
+        else if (c ~ /[A-Za-z0-9.+-]/) { s = ""; for (; i <= n && (c = substr($0, i, 1)) ~ /[A-Za-z0-9.+-]/; i++) s = s c; i--; put(s) }
+      } }' "$1"
+}
+model_closed() {  # RS, VP and test cases must not leave the company: may OpenCode use only the model server inside? Sets L_REASON if not
+  local f=$OPENCODE_JSON flat name url host ip
+  [ -f "$f" ] || { why '%s is missing. Copy opencode.example.json to it and write the address of the model server inside the company' "$f"; return 1; }
+  flat=$(json_flat "$f")
+  # The last rule that matches counts. A provider that is allowed must have an address in this file, otherwise it is one on the internet.
+  # Files in the old format (enabled_providers, provider.<name>.options) are read by OpenCode V2, so they are accepted here, too
+  name=$(printf '%s\n' "$flat" | awk -F'\t' '
+    $1 ~ /^policies\.[0-9]+\.[a-z]+$/ { split($1, p, "."); if (p[2] + 0 > n) n = p[2] + 0; v[p[2] + 0, p[3]] = $2 }
+    $1 ~ /^enabled_providers\.[0-9]+$/ { closed = 1; ok[$2] = 1 }
+    $1 ~ /^disabled_providers\.[0-9]+$/ { off[$2] = 1 }
+    $1 == "share" { share = $2 }
+    END { for (r in off) delete ok[r]
+          for (i = 0; i <= n; i++) if (v[i, "action"] == "provider.use") { r = v[i, "resource"]
+            if (r == "*") { closed = (v[i, "effect"] == "deny"); split("", ok) } else if (v[i, "effect"] == "deny") delete ok[r]; else ok[r] = 1 }
+          if (!closed) print "?open"; else if (share != "disabled") print "?share"; else for (r in ok) print r }')
+  case "$name" in
+    '?open')  why 'models on the internet are not closed in %s. Add the "policies" lines of opencode.example.json' "$f"; return 1 ;;
+    '?share') why 'sharing of sessions is not closed in %s. Add this line: "share": "disabled"' "$f"; return 1 ;;
+    '')       why 'no model is allowed in %s, see the "policies" lines of opencode.example.json' "$f"; return 1 ;;
+  esac
+  while IFS= read -r name; do
+    url=$(printf '%s\n' "$flat" | N="$name" awk -F'\t' '$1 == "providers." ENVIRON["N"] ".settings.baseURL" || $1 == "provider." ENVIRON["N"] ".options.baseURL" { print $2; exit }')
+    host=${url#*://}; host=${host%%[/?]*}; host=${host##*@}; case "$host" in '['*) host=${host#[}; host=${host%%]*} ;; *) host=${host%:*} ;; esac
+    [ -n "$host" ] || { why "the provider '%s' is allowed in %s but has no baseURL there, so it is a model on the internet" "$name" "$f"; return 1; }
+    case " $MODEL_HOST localhost " in *" $host "*) continue ;; esac
+    ip=$(getent ahosts "$host" 2>/dev/null | awk '{ print $1; exit }')
+    case "${ip:-$host}" in
+      10.*|127.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*|::1|f[cd][0-9a-f][0-9a-f]:*) ;;
+      *) why "the address of the model, '%s', is not a private one. If it is the server inside the company write it into MODEL_HOST in settings.sh" "$host"; return 1 ;;
+    esac
+  done <<< "$name"
+}
+
 oc_ready() {  # <agent>: is it OpenCode V2, is the agent file there, does the model answer. Sets L_REASON on failure
   local s; s=$(oc_version)
   [ -n "$s" ] || { why "opencode does not work: '%s --version' gave no answer (settings.sh: OPENCODE)" "$OPENCODE"; return 1; }
   # V1 does not know the "permissions" list and would run the agent without any restriction. So never start with V1.
   [ "${s%%.*}" -ge 2 ] || { why 'opencode %s found. The permission files are in V2 format and V1 ignores them. Install V2 first' "$s"; return 1; }
   [ -f ".opencode/agents/$1.md" ] || { why '%s is missing' ".opencode/agents/$1.md"; return 1; }
+  model_closed || return 1
   oc_ask "$1" 300 'Write only this word: READY' "log/.ready" "log/.ready.err" ||
     { why 'the model did not answer: %s' "$(tail -1 log/.ready.err 2>/dev/null | cut -c1-200)"; return 1; }
 }
@@ -318,6 +507,7 @@ oc_ready() {  # <agent>: is it OpenCode V2, is the agent file there, does the mo
 oc_ask() {  # <agent> <seconds> <request> <answer file> <error file>: one call without interaction
   # --standalone: runs its own server instead of the background service, so an open daytime session has no effect.
   # --auto is left out ON PURPOSE: a permission that would need a question is refused automatically.
+  model_closed || { printf '%s\n' "$L_REASON" > "$5"; : > "$4"; return 1; }
   if [ -n "$MODEL" ]; then
     timeout -k 30 "$2" "$OPENCODE" run --standalone --agent "$1" --model "$MODEL" --title "dv-$1" "$3" < /dev/null > "$4" 2> "$5" 9>&-
   else
@@ -327,8 +517,9 @@ oc_ask() {  # <agent> <seconds> <request> <answer file> <error file>: one call w
 
 expand_command() {  # <command.md> <argument>: "opencode run" does not expand slash commands, so it is done here
   local l
-  A="$2" awk 'NR == 1 && /^---/ { on = 1; next } on && /^---/ { on = 0; next }
-    !on { gsub(/\$ARGUMENTS|\$1/, ENVIRON["A"]); print }' "$1" |
+  A="$2" awk 'function put(x, name,   p, out) { while ((p = index(x, name))) { out = out substr(x, 1, p - 1) ENVIRON["A"]; x = substr(x, p + length(name)) } return out x }
+    NR == 1 && /^---/ { on = 1; next } on && /^---/ { on = 0; next }
+    !on { print put(put($0, "$ARGUMENTS"), "$1") }' "$1" |
   sed 's/^Answer in Turkish\.$/Answer in English./' |     # here the answer goes to a file, not to the user
   while IFS= read -r l; do
     case "$l" in '!`'*'`') l=${l#'!`'}; bash -c "${l%'`'}" < /dev/null ;; *) printf '%s\n' "$l" ;; esac

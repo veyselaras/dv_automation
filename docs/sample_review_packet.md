@@ -10,15 +10,16 @@ The script found no warning.
 | --- | --- |
 | Test case | tc_demo_003_01 |
 | Req ID | REQ-DEMO-003 |
-| Date of the run | 2026-12-29 08:10:29 |
+| Date of the run | 2026-12-29 16:38:08 |
+| Test in the VP | Timer interrupt, the VP lists the requirement there |
 | RTL revision | rtl:1 |
 | Testbench revision | tb:1 |
 | Simulator | Verilator 5.054 (example project, not Questa) |
 | Machine | vm |
-| Test written by | local/deepseek, skill 3-48020a67 |
-| Expected result approved by | A. Engineer, 2026-12-29 08:01:32 |
-| Test sha256 | `553b46db666d46225dde0bb1c00ae598e923d6acdb2fb4e85e3a6875404e6f47` |
-| Test case sha256 | `da1f1d6bff5522104c6fbf275333a73f4b7f32750f007718244cea02d44ed2c7` |
+| Test written by | local/deepseek, skill 4-34de0463 |
+| Expected result approved by | A. Engineer, 2026-12-29 16:34:16 |
+| Test sha256 | `7539a8868e2b1175549f79e174d9b68f800a4fa41fb5725f8afaf80e2b806601` |
+| Test case sha256 | `4e29295a1eabe938459ea49b7800f06550dcecfcb1de6b4a53baf8e0e00ed160` |
 
 ## 2. Requirement and expected result
 
@@ -45,22 +46,22 @@ The script found no warning.
 **Calls in the code** (tests/generated/tc_demo_003_01.svh)
 
 ```
-   14  bus_write(ADDR_PERIOD, data_t'(period))
-   15  bus_write(ADDR_CTRL, BIT_EN | BIT_IRQ_EN)
-   22  bus_write(ADDR_STATUS, BIT_DONE)
-   23  wait_cycles(3)
+   15  bus_write(ADDR_PERIOD, data_t'(period))
+   16  bus_write(ADDR_CTRL, BIT_EN | BIT_IRQ_EN)
+   23  bus_write(ADDR_STATUS, BIT_DONE)
+   24  wait_cycles(3)
 ```
 
 ## 4. Checks
 
 Selected checker: `sva a_irq`
-Lock: tb/demo_sva.sv, 2026-12-29 08:01:33, A. Engineer, evidence: review RVW-DEMO-2: delays of 1, 2 and 3 cycles tried by hand
+Lock: tb/demo_sva.sv, 2026-12-29 16:25:55, A. Engineer, evidence: review RVW-DEMO-2: delays of 1, 2 and 3 cycles tried by hand
 
 ```
-   17  check_no_irq("REQ-DEMO-003", IRQ_TIMER, period - 4)
-   19  check_irq("REQ-DEMO-003", IRQ_TIMER, 0, 8)
-   20  check_reg("REQ-DEMO-003", ADDR_STATUS, BIT_DONE)
-   24  check_no_irq("REQ-DEMO-003", IRQ_TIMER, 10)
+   18  check_no_irq("REQ-DEMO-003", IRQ_TIMER, period - 4)
+   20  check_irq("REQ-DEMO-003", IRQ_TIMER, 0, 8)
+   21  check_reg("REQ-DEMO-003", ADDR_STATUS, BIT_DONE)
+   25  check_no_irq("REQ-DEMO-003", IRQ_TIMER, 10)
 ```
 
 ## 5. Results
@@ -92,8 +93,8 @@ None.
 
 **View of a model, not evidence.** Only a list of places to look at, not a basis for the decision.
 
-> - line 17: check_irq("REQ-DEMO-003", IRQ_TIMER, 0, 8) | The range is 8 cycles, the requirement says 2. This check would not catch an interrupt that comes late | Verify that the a_irq assertion is in the check counts of the log
-> - line 15: check_no_irq(..., period - 4) | The last 4 cycles before DONE are not checked | Look at irq in this range in the waveform
+> - line 20: check_irq("REQ-DEMO-003", IRQ_TIMER, 0, 8) | The range is 8 cycles, the requirement says 2. This check would not catch an interrupt that comes late | Verify that the a_irq assertion is in the check counts of the log
+> - line 18: check_no_irq(..., period - 4) | The last 4 cycles before DONE are not checked | Look at irq in this range in the waveform
 > - line -: what happens if DONE becomes 1 while IRQ_EN is 0 is not tried | The requirement does not say it, not sure | Ask the owner of the requirement
 
 ## 8. Checklist
@@ -107,40 +108,41 @@ Mark every item that is true with `[x]`. The test is accepted only if all items 
 
 Reviewer notes: the 2-cycle limit is measured by a_irq, checked in the counters of the log.
 
-<!-- seal: 74e074d69c98d49dc512c56fc2289c9b87ff8e7dd76f46d98ed91d0c3cbab85d -->
+<!-- seal: 646156cc7720c43fda98cff1b3d0624df470678fb6a01687218426b7892b9282 -->
 
 ## Appendix: test code
 
 ```systemverilog
      1	// Test case : tc_demo_003_01
      2	// Req       : REQ-DEMO-003
-     3	class tc_demo_003_01 extends generated_base_test;
-     4	  `uvm_component_utils(tc_demo_003_01)
-     5	
-     6	  function new(string name = "tc_demo_003_01", uvm_component parent = null);
-     7	    super.new(name, parent);
-     8	  endfunction
-     9	
-    10	  virtual task scenario();
-    11	    int period;
-    12	    repeat (5) begin
-    13	      period = $urandom_range(40, 8);
-    14	      bus_write(ADDR_PERIOD, data_t'(period));
-    15	      bus_write(ADDR_CTRL, BIT_EN | BIT_IRQ_EN);
-    16	      // No interrupt while DONE is 0
-    17	      check_no_irq("REQ-DEMO-003", IRQ_TIMER, period - 4);
-    18	      // The a_irq assertion measures the 2-cycle limit between DONE and irq
-    19	      check_irq("REQ-DEMO-003", IRQ_TIMER, 0, 8);
-    20	      check_reg("REQ-DEMO-003", ADDR_STATUS, BIT_DONE);
-    21	      // Clear it, the interrupt must go away
-    22	      bus_write(ADDR_STATUS, BIT_DONE);
-    23	      wait_cycles(3);
-    24	      check_no_irq("REQ-DEMO-003", IRQ_TIMER, 10);
-    25	    end
-    26	  endtask
-    27	endclass
+     3	// VP test   : Timer interrupt
+     4	class tc_demo_003_01 extends generated_base_test;
+     5	  `uvm_component_utils(tc_demo_003_01)
+     6	
+     7	  function new(string name = "tc_demo_003_01", uvm_component parent = null);
+     8	    super.new(name, parent);
+     9	  endfunction
+    10	
+    11	  virtual task scenario();
+    12	    int period;
+    13	    repeat (5) begin
+    14	      period = $urandom_range(40, 8);
+    15	      bus_write(ADDR_PERIOD, data_t'(period));
+    16	      bus_write(ADDR_CTRL, BIT_EN | BIT_IRQ_EN);
+    17	      // No interrupt while DONE is 0
+    18	      check_no_irq("REQ-DEMO-003", IRQ_TIMER, period - 4);
+    19	      // The a_irq assertion measures the 2-cycle limit between DONE and irq
+    20	      check_irq("REQ-DEMO-003", IRQ_TIMER, 0, 8);
+    21	      check_reg("REQ-DEMO-003", ADDR_STATUS, BIT_DONE);
+    22	      // Clear it, the interrupt must go away
+    23	      bus_write(ADDR_STATUS, BIT_DONE);
+    24	      wait_cycles(3);
+    25	      check_no_irq("REQ-DEMO-003", IRQ_TIMER, 10);
+    26	    end
+    27	  endtask
+    28	endclass
 ```
 
 ## Decision
 
-ACCEPTED: A. Engineer, 2026-12-29 08:17:05
+ACCEPTED: A. Engineer, 2026-12-29 16:38:48

@@ -11,10 +11,12 @@
 #
 # Field           Filled by    Content
 # req             script       requirement ID; several IDs are separated with spaces
-# req_text        script       text of the requirement from the list, word for word. Not written or corrected by a model
+# req_text        script       text of the requirement from the RS, word for word. Not written or corrected by a model.
+#                              Below it "[RS row 14] text" for each row of the RS that stimulus or expected names
+# vp_test         model        name of the test in the VP it belongs to, "NEW <name>" if none fits, '' if there is no VP
 # stimulus        model        numbered steps: which register or input, which value
 # expected        model        one line per check: which output or register, which value, within which time.
-#                              Every line rests on words in req_text
+#                              Every line rests on words in req_text. The VP is not a source of the expected result
 # checker         model        in_test, or one of: sva <name>, scoreboard <name>, subscriber <name>
 # example         model        name of a test in tests/examples without ".svh"; '' if none fits
 # open_questions  model        what the text leaves open; '' if there is nothing. No approval while it is filled
@@ -24,6 +26,7 @@
 req: REQ-XXX-000
 req_text: |
   (text of the requirement)
+vp_test: ''
 stimulus: |
   1. (which register or input, which value)
   2. (next step)

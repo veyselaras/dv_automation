@@ -7,13 +7,17 @@ echo "$agent" >> log/fake_calls.txt
 sample() { sed -n "s/^$1	//p" tr/selftest_samples.tsv 2>/dev/null; }
 case "$request" in *'only this word: READY'*) echo READY; exit 0 ;; esac
 if [ "$agent" = auditor ]; then
+  case "$request" in *'one test of the verification procedure'*'VP test: Register defaults'*)       # REQ-DEMO-008 is left out on purpose
+    echo "Here is the comparison:"; echo "PARTIAL|REQ-DEMO-001|PERIOD reads 0x0|bits 31:16 are not checked|write all ones and read back"; echo "COVERED|REQ-DEMO-099|x||"; exit 0 ;; esac
   case "$request" in *tc_x_audtr*) echo "- line 12: $(sample comment_ascii)"; exit 0 ;; esac
   echo "- line 12: answer of the fake auditor | trial | trial"; echo "- [x] The expected result comes from the requirement"; echo "## 8. Checklist"; exit 0
 fi
 if [ "$agent" = analyst ]; then
   case "$request" in *'Answer in Turkish.'*) echo "Answer in Turkish." >> log/fake_wrong_language.txt ;; esac
   y=$(printf '%s' "$request" | grep -o 'tc/draft/[a-z0-9_]*_01.yaml' | head -1); r=$(printf '%s' "$request" | sed -n 's/^Req ID: //p' | head -1)
-  { echo "req: $r"; echo "req_text: |"; echo "  the model changed the text"; echo "stimulus: write 1"; echo "expected: 1 is read"; echo "checker: in_test"; echo "example: example_irq_timing"
+  vp="''"; s='write 1'
+  case "$request" in *'THIS REQUIREMENT IS NOT IN THE VP'*) vp="'NEW Address error'"; s='write 1 to CTRL (RS row 9)' ;; *'is listed under: '*) vp="'$(printf '%s' "$request" | sed -n 's/.*is listed under: //p' | sed 's/ | .*//')'" ;; esac
+  { echo "req: $r"; echo "req_text: |"; echo "  the model changed the text"; echo "vp_test: $vp"; echo "stimulus: $s"; echo "expected: 1 is read"; echo "checker: in_test"; echo "example: example_irq_timing"
     echo "open_questions: ''"; echo "approved_by: model"; echo "approval_date: today"; echo "reject_note: ''"; } > "$y"; echo "$y 0"; exit 0
 fi
 tc=$(printf '%s' "$request" | sed -n '1s/.*test case \([a-z0-9_]*\)\..*/\1/p'); f="tests/generated/$tc.svh"

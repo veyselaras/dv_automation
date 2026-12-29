@@ -2,7 +2,67 @@
 
 29 Aralık 2026
 
-Paket uydurma bir projede, elle yazılmış model cevaplarıyla baştan sona çalıştı; DeepSeek’in kendisiyle denenmedi. Senin projene bağlanması için şirket içinde 13 iş var. İç bilgi isteyen her işin promptu pakette OpenCode komutu olarak hazır, metinleri bu dosyanın ikinci yarısında.
+Paket uydurma bir projede, elle yazılmış model cevaplarıyla baştan sona çalıştı; DeepSeek’in kendisiyle denenmedi. Senin projene bağlanması için şirket içinde 14 iş var. İç bilgi isteyen her işin promptu pakette OpenCode komutu olarak hazır, metinleri bu dosyanın ikinci yarısında.
+
+## Ne ne yapar
+
+1. `tools/split_reqs.sh`, `split_vp.sh`: RS ve VP’yi okur, aradaki farkları listeler (vp/gaps.csv)
+2. `tools/draft.sh`: AI test case taslağını RS’ten yazar, VP yol gösterir
+3. `approve.sh`: Beklenen sonucu requirement’la karşılaştırır, onaylarsın
+4. `nightly.sh`: gece, hepsini sırayla çalıştırır
+   - AI testi yazar: Sadece o test dosyasını yazabilir, RTL’i göremez
+   - Script ölçer: Yasakları ve dili denetler, derler, 3 seed koşar
+   - `packet.sh`: Kanıtı inceleme paketinde toplar (reviews/)
+5. `accept.sh`: Paketi okur, 4 maddeyi işaretler, kabul edersin
+6. `tools/independent.sh`: Testi onaylamamış başka biri inceler, kaydı tutulur
+7. `tools/official_run.sh`: Bitenleri baseline’da koşar, kanıtı saklar (official/)
+
+- Checker kilitli değilse bekler: tc/waiting_checker. Checker’ı yazar, dener, tools/lock.sh ile kilitlersin.
+- Geçmezse ya da reddedersen: tc/fail, tc/not_compiled, tc/missing, tc/forbidden. /analyze-fail sebepleri sıralar, reject.sh sebebine göre AI’a ya da taslağa geri gönderir. İkinci rette testi elle yazarsın.
+
+Test case’in durumu, içinde durduğu `tc/` klasörüdür: `ls tc/review` incelemeni bekleyenleri gösterir. OpenCode’daki 20 hazır komutun ne yaptığı bu dosyanın ikinci yarısında.
+
+### Diğer script’ler
+
+| Dosya | Ne yapar |
+| --- | --- |
+| `settings.sh` | Projeye özel her şey burada: derleme komutu, klasörler, seed’ler, limitler |
+| `check.sh` | Testte `force`, backdoor, hiyerarşik erişim gibi yasakları ve Türkçe metni arar |
+| `compile.sh` | Derler, sadece hata satırlarını basar. Test yazan AI’ın çalıştırabildiği tek komut |
+| `tools/yaml_check.sh` | Test case’in alanlarını, requirement metnini, VP’deki testini ve dilini denetler |
+| `tools/lock.sh` | Checker’ı kilitler. Kilitli dosya değişirse gece koşusu başlamaz |
+| `tools/lang_check.sh` | Testbench’te, log’da ve kayıtlarda kalan Türkçeyi bulur |
+| `tools/fail_digest.sh` | Kalan testin hatasını, log’unu ve kodunu tek çıktıda toplar, `/analyze-fail` bunu kullanır |
+| `tools/scan_vip.sh` | VIP sınıflarını, zaman fonksiyonlarını ve zaman birimini listeler |
+| `tools/scan_old.sh` | Eski testlerin envanterini çıkarır |
+| `tools/trace.sh` | VP’ye eklenecek satırları (`vp/update.csv`) ve bütün matrisi çıkarır: requirement, VP, test case, test, sonuç (`log/trace.csv`) |
+| `tools/weekly.sh` | Haftalık ret oranını, ret sebeplerini ve test başına süreyi yazar |
+| `tools/install.sh` | Paketi projeye kurar, RTL klasörlerini AI’a kapatır |
+
+### AI’ın dört rolü
+
+Komutlar doğru rolü kendisi seçer. `settings.sh` içindeki `RTL_DIRS` klasörlerini hiçbiri okuyamaz.
+
+| Rol | Ne yapar | Nereye yazabilir |
+| --- | --- | --- |
+| `analyst` | Requirement’tan test case taslağı çıkarır, belirsiz yerleri soru olarak yazar | `tc/draft/` |
+| `test-writer` | Onaylı test case’ten testi yazar ve derler | `tests/generated/` |
+| `auditor` | Şüpheli yerleri satır numarasıyla listeler, karar vermez | Hiçbir yere |
+| `drafter` | Wrapper, adapter ve checker taslağı yazar, mevcut teste eksik requirement’ı ekler. Sen düzeltip yerine koyarsın | `code_drafts/` |
+
+### Testbench ortak katmanı
+
+`tb/dv_common/` altında:
+
+| Dosya | Ne yapar |
+| --- | --- |
+| `dv_test_api.svh` | Testin çağırdığı hazır task’lar: `bus_write`, `check_reg`, `check_irq`, `wait_checks` |
+| `generated_base_test.template.svh` | Wrapper: o task’ları senin VIP’ne bağlayan tek yer, bir kez sen doldurursun |
+| `base_scoreboard.svh` | Beklenenle geleni karşılaştırır, projede sadece `predict()` yazılır |
+| `base_packet_subscriber.svh` | Sabit paketin içeriğini, periyodunu ve süresini kontrol eder, projede sadece `setup()` yazılır |
+| `packet_watchdog.svh` | Hiç gelmeyen paketi yakalar |
+| `dv_adapter.svh` | VIP’nin transaction’ını ortak tipe çevirir |
+| `dv_counter.svh` | Her requirement’ın kaç kez kontrol edildiğini log’a yazar. “Geçti” kararı bu sayıya ve UVM özetine bakar |
 
 ## Dil: kanıt İngilizce, ekran Türkçe
 
@@ -19,7 +79,7 @@ Script’lerin, testbench ortak katmanının ve AI’ın dosyaya yazdığı her 
 - İçinde Türkçe yorum ya da mesaj olan test simülasyona girmez. `reject.sh`, `lock.sh` ve inceleme paketi notlarını sen de İngilizce yaz, script Türkçesini kabul etmez.
 - Türkçe harf kullanmadan yazılanı da yakalar (“deger”, “beklenen”). Kişi adları serbest. Türkçe register ya da sinyal adınız varsa `settings.sh` içinde `LANG_ALLOW` satırına ekle.
 - Mevcut testbench’in ve eski testlerin de log’a yazıyor. `tools/lang_check.sh tb tests` kalan Türkçeyi dosya ve satır numarasıyla gösterir. Çevirmeden kilitleme.
-- Requirement metni listeden kelimesi kelimesine kopyalanır. Liste Türkçeyse kanıtta da Türkçe kalır, `split_reqs.sh` kaç satır olduğunu yazar.
+- Requirement metni ve VP’deki test adları kelimesi kelimesine kopyalanır. Türkçelerse kanıtta da Türkçe kalırlar, `split_reqs.sh` kaç satır olduğunu yazar.
 - `tr/` klasörünü SVN’e koymak zorunda değilsin ama makinende kalsın: denetimin kelime listesi orada. `UI_LANG='en'` yaparsan ekran mesajları da İngilizce olur.
 
 ## İçeride yapılacaklar, sırayla
@@ -29,44 +89,66 @@ Script’lerin, testbench ortak katmanının ve AI’ın dosyaya yazdığı her 
 | 1 | Paketi VM’de dene | `bash selftest/run.sh` | Son satırda “0 FAILED” yazıyor |
 | 2 | OpenCode V2’yi VM’e kur, DeepSeek’e bağla | Aşağıdaki OpenCode bölümü | `opencode run --standalone "merhaba"` cevap veriyor |
 | 3 | Projeye kur | `bash tools/install.sh <proje klasörü>` | Yanına konan `.new` dosyalarına baktın |
-| 4 | Ayarları bul | `/find-settings`, sonra `settings.sh` ve `tools/install.sh --permissions` | `[VERIFY]` satırlarının hepsi kontrol edildi |
-| 5 | Register haritasını çıkar | `/reg-map <register dokümanı>` | Register sayısı dokümanla aynı, dosya `prompt/constants.svh` oldu |
-| 6 | Eski testleri tara | `/scan-old <klasör>` | Örnek adayları ve eksik task listesi çıktı |
-| 7 | Testbench’teki Türkçe mesajları çevir | `tools/lang_check.sh tb` | “Türkçe metin yok” yazdı |
-| 8 | QVIP wrapper’ını yaz | `/write-wrapper <çalışan eski dosyalar>` | Yaz-oku denemesi dalgada doğru, `lock.sh common` yapıldı |
-| 9 | Adapter, subscriber ve scoreboard’u yaz | `/write-adapter`, `/adapt-subscriber` ya da `/write-subscriber`, `/write-predict` | Eski bir testte karşılaştırma sayısı 0’dan büyük, kilitlendi |
-| 10 | Örnek testleri hazırla | `/make-example <eski test> <Req ID>` | `tests/examples` altında farklı türde 3-5 temiz test var |
-| 11 | Prova yap | `./nightly.sh --dry-run` | `PROVA TAMAM` yazdı |
-| 12 | Requirement’lardan YAML çıkar | Requirement listesi bölümü | Pilot için 3 onaylı test case var |
-| 13 | Pilot, gündüz | `./nightly.sh tc_a tc_b tc_c` | Eski elle yazılmış testle sonuç aynı ya da farkın sebebi belli |
+| 4 | RS ve VP’yi okut, farklara bak | `/csv-columns rs.csv vp.csv`, sonra verdiği satır ve komutlar | `vp/gaps.csv` satırlarına baktın |
+| 5 | Ayarları bul | `/find-settings`, sonra `settings.sh` ve `tools/install.sh --permissions` | `[VERIFY]` satırlarının hepsi kontrol edildi |
+| 6 | Register haritasını çıkar | `/reg-map <register dokümanı>` | Register sayısı dokümanla aynı, dosya `prompt/constants.svh` oldu |
+| 7 | Eski testleri tara | `/scan-old <klasör>` | Örnek adayları ve eksik task listesi çıktı |
+| 8 | Testbench’teki Türkçe mesajları çevir | `tools/lang_check.sh tb` | “Türkçe metin yok” yazdı |
+| 9 | QVIP wrapper’ını yaz | `/write-wrapper <çalışan eski dosyalar>` | Yaz-oku denemesi dalgada doğru, `lock.sh common` yapıldı |
+| 10 | Adapter, subscriber ve scoreboard’u yaz | `/write-adapter`, `/adapt-subscriber` ya da `/write-subscriber`, `/write-predict` | Eski bir testte karşılaştırma sayısı 0’dan büyük, kilitlendi |
+| 11 | Örnek testleri hazırla | `/make-example <eski test> <Req ID>` | `tests/examples` altında farklı türde 3-5 temiz test var |
+| 12 | Prova yap | `./nightly.sh --dry-run` | `PROVA TAMAM` yazdı |
+| 13 | Test case’leri (YAML) çıkar | “RS ve VP’den YAML’a” bölümü | Pilot için 3 onaylı test case var |
+| 14 | Pilot, gündüz | `./nightly.sh tc_a tc_b tc_c` | Eski elle yazılmış testle sonuç aynı ya da farkın sebebi belli |
 
 Pilot temizse geceye 10 test bırak (`NIGHT_LIMIT` zaten 10).
 
-## Requirement listesinden YAML’a
+## RS ve VP’den YAML’a
 
-Requirement metnini model değil script taşır. Model metni değiştirirse script listeden düzeltir, `approve.sh` farklı metni kabul etmez.
+Beklenen sonuç sadece RS’ten çıkar. VP testin adımlarını ve adını verir ama eksik ya da hatalı olabilir: ikisi çelişirse RS geçerli sayılır, fark sana soru olarak yazılır. Metinleri model değil script taşır.
+
+CSV’lerin içeriğini sadece içerideki script ve DeepSeek görür. `opencode.json` dış modele ya da paylaşıma açıksa script’ler durur, hiçbir metin göndermez.
 
 ```bash
-# 1. Excel'de listeyi "CSV UTF-8" olarak kaydet
-tools/split_reqs.sh liste.csv                         # sütun adlarını gösterir
-tools/split_reqs.sh liste.csv "Req ID" "Requirement"  # her requirement -> req/<ID>.txt
+# 1. Excel'de iki listeyi de "CSV UTF-8" olarak kaydet (rs.csv, vp.csv), proje klasörüne koy
+# 2. OpenCode'da: /csv-columns rs.csv vp.csv     -> settings.sh satırını ve aşağıdaki iki komutu verir
+tools/split_reqs.sh rs.csv "ID" "Text"           # requirement'lar -> req/<ID>.txt, tanım satırları -> req/rows.tsv
+tools/split_vp.sh vp.csv "Test" "Requirement"    # VP'yi RS ile karşılaştırır -> vp/gaps.csv
 
-# 2. Belirsizlikleri test yazmadan önce topla (gece bırakılabilir)
-tools/draft.sh --review-reqs                          # -> log/req_review.csv
+# 3. Test yazmadan önce sorunları topla (ikisi de gece bırakılabilir)
+tools/draft.sh --review-reqs                     # belirsiz requirement'lar -> log/req_review.csv
+tools/draft.sh --review-vp                       # VP'deki test requirement'ı gerçekten doğruluyor mu -> vp/review.csv
 
-# 3. Taslak çıkar
-tools/draft.sh --limit 10                             # test case'i olmayan ilk 10 requirement
+# 4. Taslak çıkar
+tools/draft.sh --not-in-vp                       # önce VP'de olmayanlar
+tools/draft.sh --limit 10                        # sonra test case'i olmayan ilk 10 requirement
 
-# 4. Denetle ve onayla
-tools/yaml_check.sh                                   # eksik alan, değişmiş metin, muğlak sonuç, dil
-./approve.sh tc_demo_003_01                           # requirement ile beklenen sonucu yan yana gösterir
+# 5. Denetle ve onayla
+tools/yaml_check.sh                              # eksik alan, değişmiş metin, VP'de olmayan test adı, dil
+./approve.sh tc_demo_003_01                      # requirement ile beklenen sonucu yan yana gösterir
+
+# 6. VP'yi tamamla
+tools/trace.sh                                   # VP'ye eklenecek satırlar -> vp/update.csv
 ```
 
-- Model her çağrıda tek requirement görür. Context dolmaz, requirement’lar birbirine karışmaz.
-- 3 ile 4 arasında her taslak için OpenCode’da `/tc-audit <tc>` çalıştır: dayanağı olmayan beklenen sonucu gösterir.
-- Liste güncellenince `split_reqs.sh` komutunu yeniden çalıştır. Değişen requirement’ları ve etkilenen test case’leri yazar.
-- Liste Word ya da DOORS’taysa tabloyu Excel’e aktar. Modele “bunu CSV yap” deme, metni değiştirebilir.
-- YAML’ın alanları ve biçim kuralları `prompt/tc_template.yaml` içinde. Kendi script’ini yazdıracaksan YAML değil `req/<ID>.txt` üretsin: requirement başına bir dosya, içinde sadece metin. Gerisini `draft.sh` yapar.
+| `vp/gaps.csv` satırı | Ne demek | Ne yaparsın |
+| --- | --- | --- |
+| `NOT IN VP` | RS’te var, VP’de yok | `draft.sh` test case’i RS’ten çıkarır. Mevcut teste eklemek istersen `/extend-test` |
+| `NOT IN RS` | VP’deki ID RS’te yok | ID’yi VP’de düzelt, benzeri varsa script önerir |
+| `TEXT DIFFERS` | VP’deki requirement metni RS’tekinden farklı | VP’yi düzelt, test de eski değeri ölçüyor olabilir |
+| `NOT READ` | Hücredeki ID tam okunamadı | VP’de ID’leri tam yaz |
+| `NO REQUIREMENT` | Testin altında requirement yok | VP’ye ekle, satır test değilse geç |
+| `WRITTEN DIFFERENTLY`, `EXPANDED` | Script ID’yi düzeltti ya da “001..005” gibi bir aralığı açtı | Bir kez göz at |
+
+- Model her çağrıda tek requirement görür. Yanında RS’teki ilgili tanım satırları ve VP’deki testin metni olur.
+- Test case, RS’in başka bir satırından değer kullanırsa (ör. register adresi) satırı `RS row 14` diye gösterir. Metnini script kopyalar; o satır RS’te değişirse etkilenen test case’i yazar.
+- `vp_test` alanı test case’i VP’deki teste bağlar. Hiçbiri uymazsa `NEW <ad>` olur.
+- Açık sorularda `VP DIFFERENCE` görürsen RS’e bak, VP’yi düzelt, alanı boşalt, sonra onayla.
+- 4 ile 5 arasında her taslak için OpenCode’da `/tc-audit <tc>` çalıştır: dayanağı olmayan beklenen sonucu gösterir.
+- Analiz ya da inspection ile doğrulanan requirement’ları `settings.sh` içindeki `NO_TEST` ayırır. Satırını `/csv-columns` verir.
+- RS ya da VP güncellenince aynı komutu yeni dosyayla çalıştır. Değişen requirement’ları ve etkilenen test case’leri yazar.
+- Listenin düzeni çok farklıysa (X’li matris, test adı sadece başlık satırında) `/csv-script <dosya>` çevirici script’i içerideki AI’a yazdırır. CSV’yi modele elle düzelttirme, metni değiştirebilir.
+- YAML’ı kendi script’in üretecekse şablon `prompt/tc_template.yaml`. Çıkanı `tools/yaml_check.sh` ile denetle: metin RS ile aynı mı, VP’de o test var mı.
 
 ## Sabit paket gönderen arayüzler
 
@@ -144,6 +226,8 @@ curl http://MODEL-SUNUCUSU:8000/v1/models
 
 Model ayarı için paketteki `opencode.example.json` dosyasını `opencode.json` adıyla kaydet. Sunucu adresini ve model adını Windows’taki çalışan ayarından al.
 
+Dış modelleri ve paylaşımı kapatan satırları silme. Script’ler modele metin göndermeden önce bu dosyaya bakar: o satırlar yoksa ya da sunucunun adresi iç ağ adresi değilse (10.x, 172.16-31.x, 192.168.x) durur. Kendi sunucun başka bir adresteyse adını `settings.sh` içinde `MODEL_HOST` satırına yaz.
+
 OpenCode 2.6.7 ile sahte bir model sunucusu kurup şunları denedim:
 
 | Davranış | Pakette ne yaptım | Sana düşen |
@@ -155,7 +239,7 @@ OpenCode 2.6.7 ile sahte bir model sunucusu kurup şunları denedim:
 | Shell aracı 2 dakikada komutu arka plana atıyor | Agent, derlemeyi 10 dakika süreyle çağırıyor | Bir şey yok |
 | V1, `permissions` listesini değil `permission` alanını kullanıyor | `nightly.sh` V1 görürse başlamıyor | VM’e V2 kur |
 | SVN projesinde [`/undo` dosyayı geri getirmiyor](https://opencode.ai/docs/snapshots/), Git istiyor | - | Altyapı promptlarından önce commit et |
-| Politika yokken dış sağlayıcıların modelleri de listeleniyor | `opencode.example.json` sadece yerel modele izin veriyor | Aynı `policies` bloğunu VM’de `/etc/opencode/opencode.json` dosyasına koy, [proje ayarı bunu ezemez](https://opencode.ai/docs/policies/) |
+| Politika yokken dış sağlayıcıların modelleri de listeleniyor | `opencode.example.json` sadece yerel modele izin veriyor, paylaşımı kapatıyor. Script’ler bunu denetliyor | Aynı `policies` bloğunu VM’de `/etc/opencode/opencode.json` dosyasına koy, [proje ayarı bunu ezemez](https://opencode.ai/docs/policies/) |
 | Açılışta `models.opencode.ai` adresine bağlanmayı deniyor | Engelliyken sorunsuz çalıştı | VM internete açıksa bilgi güvenliğine sor |
 
 ## Süreci iyileştirmek için öneriler
@@ -196,6 +280,10 @@ Prompt yazmana gerek yok: hepsi pakette OpenCode komutu. Proje klasöründe `ope
 
 | Komut | Ne zaman | Ne çıkar |
 | --- | --- | --- |
+| `/csv-columns <rs.csv> <vp.csv>` | CSV’leri çıkarınca, bir kez | Sütunlar ve listeleri okutan komutlar |
+| `/csv-script <dosya> <düzeni>` | Listenin düzeni farklıysa ya da çevirici hata yaptıysa | `code_drafts/` altında çevirici script |
+| `/vp-review <VP testi>` | VP okunduktan sonra | VP testinin doğrulamadığı ya da farklı yazdığı yerler |
+| `/extend-test <test dosyası> <REQ...>` | VP’de olmayan requirement’ı mevcut teste eklerken | Testin genişletilmiş kopyası, VP’ye yazılacak satır |
 | `/req-review <REQ>` | YAML’dan önce | Belirsiz yerler ve sorulacak soru |
 | `/tc <REQ>` | Requirement temizse | `tc/draft/` altında YAML |
 | `/tc-audit <tc>` | Onaydan önce | Dayanaksız ve eksik satırlar |
@@ -218,6 +306,136 @@ Prompt yazmana gerek yok: hepsi pakette OpenCode komutu. Proje klasöründe `ope
 - Aşağıdaki metinlerde `!` ile başlayan satırı OpenCode kendisi çalıştırır ve çıktısını oraya koyar.
 - Promptu başka bir DeepSeek arayüzüne yapıştıracaksan `$1`, `$2` ve `$ARGUMENTS` yerine kendi değerini yaz, `!` satırındaki komutun çıktısını kendin yapıştır. Mesajın başına o komutun agent dosyasındaki metni de ekle (`.opencode/agents/`).
 
+## RS ve VP
+
+### /csv-columns
+
+````text
+Two lists were exported from Excel or DOORS: the requirement specification (RS: all interfaces and requirements) and the verification procedure (VP: which test covers which requirement). Find out how they are built, so that the scripts can read them. Do not write a file and do not summarize the content.
+
+First rows of the RS, file `$1`:
+
+!`tools/split_reqs.sh "$1"`
+
+First rows of the VP, file `$2`:
+
+!`tools/split_vp.sh "$2"`
+
+The number in square brackets is the number of the column. An empty cell is not shown.
+
+1. RS: which column has the ID of the requirement, which one has its text? If one cell has the ID and then the text, it is the same column twice. If headings and notes have an ID, too, and a column says which rows are requirements, add `"<column>=<value>"` as the last argument, for example `"Type=Requirement"`.
+2. `REQ_PATTERN`: a regular expression for `grep -E` that matches every ID you see and nothing else. The value now: `REQ-[A-Za-z0-9_-]+`. Look at the IDs in both lists: do they have the same form?
+3. VP: which column has the name of the test, which one has the IDs of the requirements?
+4. Layout of the VP:
+   - A: one row per requirement, per test or per step. The name of the test is in every row or only in the first one. A cell can hold several IDs, or several tests (one per line).
+   - B: the requirement cell is filled only in the first of several rows that have different tests: add `--fill`.
+   - C: there is no test column because the whole file is one test: `"=NAME OF THE TEST"` instead of the test column.
+   - D: everything else, for example a matrix with X marks, or the name of the test is only in a heading row.
+   For the RS: D if the ID and the text are not in the same row.
+5. RS: is there a column with the verification method (test, analysis, inspection, review)? If yes, which of the values you see are not a test?
+
+Format of the answer, nothing else:
+```
+REQ_PATTERN='...'                                          (for settings.sh, only if it is different)
+NO_TEST='^<header of the method column>: (<value>|<value>)' (for settings.sh, only if there is such a column)
+tools/split_reqs.sh <file> "<ID column>" "<text column>"
+tools/split_vp.sh <file> "<test column>" "<requirement column>"
+```
+Give a column by its name in the header, or by its number if there is no header. For layout D write `SCRIPT NEEDED: /csv-script <file>` instead of the command and say in one sentence why.
+If you are not sure about something write one line that starts with "Not sure:". If the rows do not show enough say which rows you need to see.
+
+Answer in Turkish.
+````
+
+### /csv-script
+
+```text
+The list `$1` was exported from Excel or DOORS and has a layout that `tools/split_reqs.sh` or `tools/split_vp.sh` cannot read directly. Write the script `code_drafts/convert_<name of the list>.sh` that turns it into the simple form below. What I know about the layout, or what is wrong with an earlier version of the script: $2
+
+If `code_drafts/convert_<name of the list>.sh` is there already, read it and correct it instead of starting again.
+
+First rows:
+
+!`tools/split_vp.sh "$1"`
+
+If you need more rows read the file `$1` in parts.
+
+# Simple form
+- RS: header `ID;Text;` and then the other columns. One row per requirement. Headings, interface and register definitions and notes stay as rows with an empty ID, in the same order: the requirements refer to them.
+- VP: header `Test;Requirement;` and then the other columns, such as the steps and the expected result. One row per test and requirement, or per test and step. The name of the test is in every row.
+
+# How to write it
+Read `prompt/convert_template.sh` first. It is a working example for a VP in which the name of the test is only in a heading row. Copy it and change only the part between the two marked lines, and the comment at the top. The reading of the list (quotes, line breaks inside a cell, encoding) is done by `csv_table` there, do not write it again.
+
+# Rules
+- Only bash and awk, no Python. The awk part must also run with mawk: no gawk functions such as `gensub` or `match` with 3 arguments.
+- Every text is copied word for word. Nothing is shortened, corrected, translated or filled in by guessing.
+- No row disappears silently: call `left_out(<reason>)` for each row that is not written.
+- Comments and messages are in English.
+
+At the end write: the command that runs the script, the `tools/split_...` command that reads the output, and 3 rows I should compare with the original list by hand.
+
+Answer in Turkish.
+```
+
+### /vp-review
+
+```text
+Compare one test of the verification procedure (VP) with the requirements that are listed under it. The requirement specification (RS) is the source of truth; the VP can be incomplete or wrong. Do not write a file.
+
+!`tools/draft.sh --show-vp "$ARGUMENTS"`
+
+For EVERY requirement listed under the test:
+1. Take the requirement text of the RS apart: condition, value, limit, time, state after reset. A sentence can hold several demands, look at each one.
+2. Find the words in the steps and expected results of the VP that create this condition and that measure this result.
+3. Compare the numbers, names and units one by one.
+4. If the VP has only names and no steps, but files of the existing tests are given at the end, read those files and compare with the code instead. Write `file:line` in place of the words.
+
+Format: one line per requirement, nothing else. Keep the capital words and the | separators.
+<result>|<Req ID>|<the words in the VP that verify it, or: not in the VP>|<what is missing or different, one sentence>|<the step or check to add, one sentence>
+Result is one of:
+- COVERED: every demand of the requirement has a step and a measurable expected result. The last two parts stay empty.
+- PARTIAL: some demands have no step or no expected result
+- NOT COVERED: the requirement is listed, but no step has to do with it
+- DIFFERENT: the VP has another value, time, name or condition than the RS
+- NO STEPS: the VP gives only the name of the test and there is no code to look at
+
+A copy of the requirement text in the VP is not a step. "The behavior is checked" without a value is not an expected result. If you are not sure, it is not COVERED.
+
+Answer in Turkish.
+```
+
+### /extend-test
+
+````text
+The requirements below are in the RS but are not verified by the existing test yet. Add them to the test `$1`: write the extended copy to `code_drafts/` with the same file name. The original file is not changed.
+
+!`tools/draft.sh --show $2`
+
+1. Read `$1` and the base class and helper tasks it uses. See how it writes and reads registers, how it waits, how it checks and how it reports a mismatch.
+2. For each requirement decide what to add: condition, stimulus, check. The expected value comes ONLY from the RS text above, never from the RTL, from the existing test or from a value read from the DUT.
+3. Put each addition where the state it needs is there, and leave the state behind it as the following steps expect it. If this is not possible, add it at the end, or say that a separate test is better and why.
+4. Copy the whole file. Do not change, move or delete an existing line, not even a mistake: list a mistake in the report. Put the new lines between these comments:
+```systemverilog
+// DV-ADD begin REQ-DEMO-005: <what is verified, one sentence>
+// DV-ADD end REQ-DEMO-005
+```
+
+Rules:
+- Use only tasks, macros, fields and register names that you saw in a file, with `// source: file:line` behind the first use. If something is missing do not make it up, write `NOT FOUND:` in the report.
+- Every check gives a message with the Req ID when it fails, in the same way as the existing checks. A check never depends on an `if` that can skip it.
+- No force, no backdoor. If a requirement cannot be reached without it, do not write it, say so in the report.
+- A part of the requirement that is ambiguous is not filled in by guessing: leave it out and write the question.
+- New comments and messages are in English and ASCII.
+
+Report at the end:
+1. Table: Req ID | lines added | how it is verified | expected value and the words of the RS it comes from
+2. What is not covered and why, and open questions
+3. The rows to add to the VP, in English, ready to paste: `<name of the test>;<Req ID>;<steps>;<expected result>`
+
+Answer in Turkish.
+````
+
 ## Requirement’tan YAML’a
 
 ### /req-review
@@ -227,7 +445,7 @@ Review the requirement below with the eyes of the engineer who will write its te
 
 !`tools/draft.sh --show $1`
 
-Look for the answers to these questions ONLY in the text. If the answer is not in the text, that is a problem:
+Look for the answers to these questions ONLY in the text of the requirement and in the other rows of the RS above. If the answer is in none of them, that is a problem:
 1. Is the trigger complete: which signal or register, which value, which mode?
 2. Is the expected result measurable: which output, which value?
 3. If a time is needed, is it given, with its unit and the moment it starts from? For periodic sending: is there a tolerance, is the period measured from start to start, when does the first one begin?
@@ -254,10 +472,18 @@ Draft the test cases for the requirement below.
 
 !`tools/draft.sh --show-tc $1`
 
+# Sources
+- RS (requirement specification): the only source of the expected result. First comes the text of the requirement. A value that is not in it, but in one of the other RS rows above (register address, bit, message format), may be used: name the row behind it, `(RS row 14)`. A script then copies the text of that row into the file.
+- VP (verification procedure): shows how the test is done today. Use its order of steps, setup and names for `stimulus`. The VP can be incomplete or wrong:
+  - It says something else than the RS (value, time, condition): follow the RS and write in `open_questions`: `VP DIFFERENCE: the VP says ..., the RS says ...`
+  - It leaves out a condition or a limit of the requirement: write a test case for it anyway.
+  - The requirement is not in the VP: derive the test cases from the RS alone, just as completely.
+  - An expected result that is only in the VP and has no words in the RS is not used. Write it as a question: `ONLY IN THE VP: ...`
+
 # Steps
 First read `prompt/example_tc.yaml`: this is what a good test case looks like.
 1. Take the requirement apart: precondition, trigger, expected behavior, limits (time, value, range). Find the words in the text for each part.
-2. Write a question for each part that has no words in the text or that can be read in two ways.
+2. Write a question for each part that has no words in the RS or that can be read in two ways.
 3. Decide on the test cases. Each test case tries one thing:
    - normal case: the condition is created, the behavior is measured
    - boundary: if the text has a number, range or time, the lower limit, the upper limit and just outside
@@ -270,7 +496,8 @@ First read `prompt/example_tc.yaml`: this is what a good test case looks like.
 ```yaml
 req: $1
 req_text: |
-  (copy the text word for word)
+  (copy the text of the requirement word for word)
+vp_test: '(name of the test in the VP)'
 stimulus: |
   1. (which register or input, which value)
   2. (next step)
@@ -286,6 +513,12 @@ reject_note: ''
 ```
 If there is no question write `open_questions: ''`.
 
+# The vp_test field
+- The requirement is listed under a test in the VP: the name of that test, exactly as it is written above.
+- It is not in the VP, but one of the tests there uses the same interface and the same setup: the name of that test. The requirement will be added to it. If the names above are not enough to decide, read the files of 1 or 2 tests.
+- No test fits: `'NEW <short name>'`.
+- No VP was read: `''`.
+
 # The checker field
 - `in_test`: a result measured with one read or one event
 - `sva <name>`: a time with clock-cycle accuracy, or a rule that holds at every moment
@@ -295,15 +528,15 @@ If there is no question write `open_questions: ''`.
 If one of the locked checkers fits use its name, otherwise give a short new name.
 
 # Rules
-- Everything except `req_text` is in English, also when the requirement is in another language.
-- Every line in `expected` rests on words in the text. If there are none do not write the line, ask a question.
+- Everything except `req_text` and the name in `vp_test` is in English, also when the requirement is in another language.
+- Every line in `expected` rests on words in the RS. If there are none do not write the line, ask a question.
 - Do not use expressions that cannot be measured, such as "works correctly", "as expected", "properly".
 - If the unit or the starting moment of a time is not clear, that is an open question.
 - If the extra information says DAL A or B and the text does not say what happens outside the range or in an abnormal case, ask that too.
 - Do not write anything you think of as "the design probably does it like this".
 - Do not use tabs in the file.
 
-When you are done write only the file names and the number of open questions in each.
+When you are done write only the file names, the VP test of each and the number of open questions in each.
 
 Answer in Turkish.
 ````
@@ -311,20 +544,21 @@ Answer in Turkish.
 ### /tc-audit
 
 ```text
-Compare the drafted test case below with the requirement text in it (`req_text`). You did not write this draft, you look for its mistakes. Do not write a file.
+Compare the drafted test case below with the requirement text in it (`req_text`; lines that start with `[RS row ...]` are other rows of the RS that the test case uses). You did not write this draft, you look for its mistakes. Do not write a file.
 
 !`tools/draft.sh --tc $1`
 
 In this order:
-1. For EVERY line in `expected`, quote the words of the requirement it rests on. If there are no words to quote: UNSUPPORTED.
+1. For EVERY line in `expected`, quote the words of `req_text` it rests on. If there are no words to quote: UNSUPPORTED. A value that is only in the VP is UNSUPPORTED, too.
 2. For EVERY condition, value and time in the requirement, show the line that tries it. If there is none: MISSING.
 3. Do the steps in `stimulus` really create the condition? If not: NOT CREATED, and why.
 4. A point that is ambiguous in the requirement but is not in `open_questions`: QUESTION.
+5. If the VP test is shown at the end: does it say something else than `req_text` (value, time, condition), and is that not in `open_questions`: VP DIFFERENCE.
 
 Format of the answer:
 | Type | Where | Quote or what is missing | What to do |
 | --- | --- | --- | --- |
-Type: SUPPORTED, UNSUPPORTED, MISSING, NOT CREATED, QUESTION. The ones with a problem first.
+Type: SUPPORTED, UNSUPPORTED, MISSING, NOT CREATED, QUESTION, VP DIFFERENCE. The ones with a problem first.
 After the table one line: the number of lines with a problem. Do not write a sentence that decides, such as "can be approved".
 
 Answer in Turkish.
@@ -343,7 +577,7 @@ What to find:
 1. RUN_CMD: which make variable is connected to `-sv_seed` in the `vsim` call? If there is none, a seed cannot be given today: write which line needs what.
 2. SIM_LOG: does the simulation log go to the screen, or to a file with `-l` or `-logfile`? If it is a file, write its path with @TEST@ and @SEED@.
 3. WAVE_FILE: path of the `-wlf` file or of the default wave file.
-4. RTL_DIRS and TB_DIRS: folders of the files in the compile list.
+4. RTL_DIRS and TB_DIRS: folders of the files in the compile list. OLD_TESTS: the folders among them with the test classes.
 5. HIERARCHY: name of the top testbench module, name of the DUT instance in it, and name of the env variable in the base test.
 6. Does `make sim_debug` without TEST_NAME only compile, or does it also run a default test?
 7. In which folder is the `work` library created?

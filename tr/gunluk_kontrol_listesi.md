@@ -29,7 +29,8 @@ Paketteki 4 maddenin Türkçesi: beklenen sonuç requirement'tan geliyor · uyar
 
 ## Yeni iş: gece için kuyruk doldur
 
-- [ ] `/tc <REQ>` ya da `tools/draft.sh`, ardından `/tc-audit <tc>`.
+- [ ] Önce VP'de olmayanlar: `tools/draft.sh --not-in-vp`. Sonra kalanlar: `tools/draft.sh --limit 10` ya da tek tek `/tc <REQ>`.
+- [ ] Her taslak için `/tc-audit <tc>`. `VP DIFFERENCE` yazan soruda RS'e bak: RS haklıysa VP'yi düzelt, sonra `open_questions` alanını boşalt.
 - [ ] Açık soruları gönder, cevaplananları `./approve.sh <tc>` ile onayla.
 - [ ] `waiting_checker` boş değilse checker'ı yaz, dene, kilitle.
 
@@ -42,5 +43,6 @@ Paketteki 4 maddenin Türkçesi: beklenen sonuç requirement'tan geliyor · uyar
 ## Haftada bir
 
 - [ ] `tools/weekly.sh`, `/summarize-rejects`. Beğendiğin kuralı skill'e ekle, `version` değerini 1 artır.
-- [ ] `tools/trace.sh`: test case'i olmayan requirement kaldı mı?
+- [ ] `tools/trace.sh`: test case'i olmayan requirement kaldı mı? `vp/update.csv` satırlarını VP'ye işle.
+- [ ] RS ya da VP güncellendiyse yeni CSV'yi yeniden oku (`split_reqs.sh`, `split_vp.sh`). Etkilenen test case'leri script yazar.
 - [ ] `tools/lang_check.sh`: kanıtta Türkçe kalmış mı?

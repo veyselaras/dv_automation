@@ -6,10 +6,18 @@ Draft the test cases for the requirement below.
 
 !`tools/draft.sh --show-tc $1`
 
+# Sources
+- RS (requirement specification): the only source of the expected result. First comes the text of the requirement. A value that is not in it, but in one of the other RS rows above (register address, bit, message format), may be used: name the row behind it, `(RS row 14)`. A script then copies the text of that row into the file.
+- VP (verification procedure): shows how the test is done today. Use its order of steps, setup and names for `stimulus`. The VP can be incomplete or wrong:
+  - It says something else than the RS (value, time, condition): follow the RS and write in `open_questions`: `VP DIFFERENCE: the VP says ..., the RS says ...`
+  - It leaves out a condition or a limit of the requirement: write a test case for it anyway.
+  - The requirement is not in the VP: derive the test cases from the RS alone, just as completely.
+  - An expected result that is only in the VP and has no words in the RS is not used. Write it as a question: `ONLY IN THE VP: ...`
+
 # Steps
 First read `prompt/example_tc.yaml`: this is what a good test case looks like.
 1. Take the requirement apart: precondition, trigger, expected behavior, limits (time, value, range). Find the words in the text for each part.
-2. Write a question for each part that has no words in the text or that can be read in two ways.
+2. Write a question for each part that has no words in the RS or that can be read in two ways.
 3. Decide on the test cases. Each test case tries one thing:
    - normal case: the condition is created, the behavior is measured
    - boundary: if the text has a number, range or time, the lower limit, the upper limit and just outside
@@ -22,7 +30,8 @@ First read `prompt/example_tc.yaml`: this is what a good test case looks like.
 ```yaml
 req: $1
 req_text: |
-  (copy the text word for word)
+  (copy the text of the requirement word for word)
+vp_test: '(name of the test in the VP)'
 stimulus: |
   1. (which register or input, which value)
   2. (next step)
@@ -38,6 +47,12 @@ reject_note: ''
 ```
 If there is no question write `open_questions: ''`.
 
+# The vp_test field
+- The requirement is listed under a test in the VP: the name of that test, exactly as it is written above.
+- It is not in the VP, but one of the tests there uses the same interface and the same setup: the name of that test. The requirement will be added to it. If the names above are not enough to decide, read the files of 1 or 2 tests.
+- No test fits: `'NEW <short name>'`.
+- No VP was read: `''`.
+
 # The checker field
 - `in_test`: a result measured with one read or one event
 - `sva <name>`: a time with clock-cycle accuracy, or a rule that holds at every moment
@@ -47,14 +62,14 @@ If there is no question write `open_questions: ''`.
 If one of the locked checkers fits use its name, otherwise give a short new name.
 
 # Rules
-- Everything except `req_text` is in English, also when the requirement is in another language.
-- Every line in `expected` rests on words in the text. If there are none do not write the line, ask a question.
+- Everything except `req_text` and the name in `vp_test` is in English, also when the requirement is in another language.
+- Every line in `expected` rests on words in the RS. If there are none do not write the line, ask a question.
 - Do not use expressions that cannot be measured, such as "works correctly", "as expected", "properly".
 - If the unit or the starting moment of a time is not clear, that is an open question.
 - If the extra information says DAL A or B and the text does not say what happens outside the range or in an abnormal case, ask that too.
 - Do not write anything you think of as "the design probably does it like this".
 - Do not use tabs in the file.
 
-When you are done write only the file names and the number of open questions in each.
+When you are done write only the file names, the VP test of each and the number of open questions in each.
 
 Answer in Turkish.

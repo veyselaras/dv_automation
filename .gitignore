@@ -2,6 +2,7 @@
 # company files cannot get in if the package is unpacked into a project by mistake (example_project/ is made up and is included).
 /rtl/
 /req/
+/vp/
 /tc/
 /log/
 /reviews/
@@ -22,7 +23,11 @@
 *.new
 *.wlf
 *.ucdb
+*.xls*
+*.doc
+*.docx
 *.csv
-!/example_project/req_list.csv
+!/example_project/rs.csv
+!/example_project/vp.csv
 transcript
 .svn/

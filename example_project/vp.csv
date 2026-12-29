@@ -1,0 +1,15 @@
+Demo timer, verification procedure (made-up);;;;
+Test;Requirement;Steps;Expected result;Text of the requirement
+1. Register tests;;;;
+Register defaults;REQ-DEMO-001;"1. Apply reset.
+2. Read PERIOD.";PERIOD reads 0x0;Bits [15:0] of the PERIOD register shall be readable and writable, and shall be 0 after reset. Bits [31:16] shall always read 0.
+;REQ-DEMO-008;3. Read CTRL.;IRQ_EN reads 0;
+Register access;REQ-DEMO-001, 008;Write random values to PERIOD and IRQ_EN and read them back.;The written values are read;
+2. Timer tests;;;;
+Timer expiry;REQ-DEMO-002;"1. Write 100 to PERIOD.
+2. Write EN=1.
+3. Wait for DONE.";DONE becomes 1;
+Timer interrupt;REQ_DEMO_003;"1. Write IRQ_EN=1 and EN=1.
+2. Wait for irq.";irq becomes 1 within 3 clock cycles;When CTRL.IRQ_EN is 1 and STATUS.DONE becomes 1, the irq output shall become 1 within 3 clock cycles. While STATUS.DONE is 0, the irq output shall be 0.
+Status packet;REQ-DEMO-060;Wait for 10 packets.;Every packet is A5 01 3C E2;
+Power-up;;Apply the clock and the reset.;The design starts;

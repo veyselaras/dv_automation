@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # lang_check.sh [-v] [file or folder...]: finds Turkish text in evidence and in the testbench. Exit code 1 if there is any.
 #   Without arguments: test cases, tests, testbench, review packets, official runs, records and logs.
-#   Accepted: names of people, words in LANG_ALLOW (settings.sh) and the requirement text, which is copied from the list.
+#   Accepted: names of people and of VP tests, words in LANG_ALLOW (settings.sh) and the text of the RS, which is copied word for word.
 #   The folder tr/ and log/archive are left out. Shows up to 5 different lines per file, -v shows all of them.
 . "$(dirname "$0")/common.sh"
 [ -f tr/words.txt ] || say 'Note: tr/words.txt is missing, only Turkish letters are searched'
@@ -11,7 +11,7 @@ if [ $# -eq 0 ]; then
   set -- tc tests/generated tests/examples prompt $TB_DIRS reviews official log checker_locks.csv
 fi
 tmp=$(mktemp -d) || exit 1; trap 'rm -rf "$tmp"' EXIT
-cat req/*.txt 2>/dev/null | sed -e 's/\r$//' -e 's/^[ \t]*//' -e 's/[ \t]*$//' | grep . | sort -u > "$tmp/req"
+{ cat req/*.txt; cut -f4 req/rows.tsv; } 2>/dev/null | sed -e 's/\r$//' -e 's/^[ \t]*//' -e 's/[ \t]*$//' | grep . | sort -u > "$tmp/req"
 for a in "$@"; do
   a=${a%/}; own=none; [ -f "$a/tr/words.txt" ] && own=$a/tr      # the tr folder of this package, not a folder of the project
   if [ -d "$a" ]; then find "$a" \( -name .svn -o -name .git -o -path "$own" -o -path log/archive -o -path "$a/log/archive" \) -prune -o -type f -print 2>/dev/null; elif [ -f "$a" ]; then printf '%s\n' "$a"; fi
@@ -23,7 +23,7 @@ while IFS= read -r f; do
   n_files=$((n_files + 1))
   as_utf8 "$f" | REQ="$tmp/req" awk '
     BEGIN { while ((getline l < ENVIRON["REQ"]) > 0) req[l] = 1 }
-    { l = $0; sub(/\r$/, "", l); sub(/^[ \t]*(> ?)?[ \t]*/, "", l); sub(/[ \t]*$/, "", l); if (l in req) print ""; else print }' |
+    { l = $0; sub(/\r$/, "", l); sub(/^[ \t]*(> ?)?[ \t]*(\[RS row [^]]*\] )?/, "", l); sub(/[ \t]*$/, "", l); if (l in req) print ""; else print }' |
   turkish > "$tmp/hits" || continue
   bad_files=$((bad_files + 1)); n=$(wc -l < "$tmp/hits"); bad_lines=$((bad_lines + n))
   say '%s: %s line(s)' "$f" "$n"

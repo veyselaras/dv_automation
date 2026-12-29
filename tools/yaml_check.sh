@@ -21,7 +21,7 @@ for y in "$@"; do
   tc_find "$tc" > /dev/null 2>&1 || E 'the same name is in more than one tc folder'
   grep -q "$(printf '\t')" "$y" && E 'there is a tab in the file, YAML uses spaces'
   for a in $FIELDS; do
-    s=$(grep -c -E "^$a:" "$y")
+    s=$(grep -c -E "^$a:" "$y"); [ "$a$s" = vp_test0 ] && continue      # a file from before the VP was used
     [ "$s" = 1 ] || E "field '%s' is there %s times, it must be there once" "$a" "$s"
   done
   for a in $(grep -oE '^[A-Za-z_][A-Za-z0-9_]*:' "$y" | tr -d ':' | sort -u); do
@@ -40,6 +40,25 @@ for y in "$@"; do
     esac
   done
 
+  for q in missing stale; do      # rows of the RS that the test case names, e.g. a register address
+    while IFS= read -r r; do
+      [ -n "$r" ] || continue
+      if [ "$q" = stale ]; then E "the text of '%s' in req_text is no longer in the RS" "$r"
+      elif rs_row "$r"; then E "'%s' is named but its text is not in req_text. To write it: %s" "$r" "tools/draft.sh --text $tc"
+      else E "there is no '%s'" "$r"; fi
+    done <<< "$(rs_quoted "$y" "$q")"
+  done
+  t=$(yaml_get "$y" vp_test | one_line)
+  if vp_there; then
+    set_state=$(vp_state "$y")
+    case "$set_state" in
+      NONE)     W "field 'vp_test' is empty: under which test of the VP does it belong" ;;
+      UNKNOWN)  E "the VP has no test '%s'. Use a name from vp/tests.tsv, or 'NEW <name>'" "$t" ;;
+      NEW)      W 'the test is new in the VP, it goes into vp/update.csv (tools/trace.sh)' ;;
+      MISSING*) W "the VP does not list%s under '%s', it goes into vp/update.csv (tools/trace.sh)" "${set_state#MISSING}" "$t" ;;
+    esac
+  fi
+
   read -r kind name < <(yaml_get "$y" checker | head -1)
   case "$kind" in
     in_test) ;;
@@ -54,6 +73,7 @@ for y in "$@"; do
   for a in stimulus expected example open_questions reject_note; do
     hit=$(yaml_get "$y" "$a" | turkish_lines 1); [ -z "$hit" ] || E "field '%s' is not in English, line %s" "$a" "$hit"
   done
+  case "$t" in 'NEW '*) hit=$(printf '%s' "$t" | turkish_lines 1); [ -z "$hit" ] || E "field '%s' is not in English, line %s" vp_test "$hit" ;; esac
   hit=$(grep -a '^#' "$y" | turkish_lines 1); [ -z "$hit" ] || E 'a comment is not in English, line %s' "$hit"
   if [ "$d" = draft ]; then
     { yaml_filled "$y" approved_by || yaml_filled "$y" approval_date; } && E 'the approval fields are filled in a draft. A person approves (./approve.sh)'

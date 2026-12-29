@@ -13,6 +13,7 @@ REQUIREMENT	REQUIREMENT
 EXPECTED RESULT	BEKLENEN SONUÇ
 STIMULUS	UYARAN
 CHECKER	CHECKER
+TEST IN THE VP	VP'DEKİ TEST
 EARLIER REJECT NOTE	ÖNCEKİ RET NOTU
 Does the expected result come from this requirement, and is it complete? [y/n]	Beklenen sonuç bu requirement'tan mı çıkıyor ve tam mı? [e/h]
 Not approved, it stays in draft. To correct it: %s	Onaylanmadı, draft'ta kalıyor. Düzeltmek için: %s
@@ -126,11 +127,37 @@ Reasons for rejection:	Ret sebepleri:
 Where to look:	Nereye bakmalı:
 Two or more times: %s. For a new rule, in OpenCode: %s	İki ya da daha çok kez: %s. Yeni kural için OpenCode'da: %s
 the character encoding is not clear, save it as 'CSV UTF-8' in Excel	karakter kodlaması anlaşılmadı, Excel'de 'CSV UTF-8' olarak kaydet
-Note: the file was not UTF-8, it was read as Windows-1254. Check the special characters below req/.	Not: dosya UTF-8 değildi, Windows-1254 olarak okundu. req/ altında Türkçe ve özel karakterleri kontrol et.
-ERROR: column not found. Headers:	HATA: sütun bulunamadı. Başlıklar:
-ERROR: %s is in the list twice	HATA: %s listede iki kez var
-skipped, line %d: ID="%s" text="%s"	atlandı, satır %d: ID="%s" metin="%s"
-%d requirements read, %d lines skipped	%d requirement okundu, %d satır atlandı
+Note: %s is not UTF-8, it was read as Windows-1254. Check the special characters.	Not: %s UTF-8 değil, Windows-1254 olarak okundu. Türkçe ve özel karakterleri kontrol et.
+%s is an Excel file. Save the sheet as "CSV UTF-8" first	%s bir Excel dosyası. Önce sayfayı "CSV UTF-8" olarak kaydet
+there is no row with the columns '%s' and '%s' among the first 30. The rows above show the columns	ilk 30 satırda '%s' ve '%s' sütunlarının olduğu bir satır yok. Sütunları yukarıdaki satırlardan görebilirsin
+there is no column '%s'	'%s' diye bir sütun yok
+ERROR: %s is in the list twice with different texts	HATA: %s listede farklı metinlerle iki kez var
+no requirement found: no cell of the column '%s' matches REQ_PATTERN in settings.sh (%s)	requirement bulunamadı: '%s' sütununda settings.sh içindeki REQ_PATTERN'e uyan hücre yok (%s)
+%s requirements read, %s other rows (headings, definitions) kept in %s	%s requirement okundu, diğer %s satır (başlıklar, tanımlar) şurada duruyor: %s
+not read as a requirement, row %s: ID='%s' text='%s'	requirement olarak okunmadı, satır %s: ID='%s' metin='%s'
+... and %s more rows like this	... ve bunun gibi %s satır daha
+%s replaces %s (most of the requirements are the same)	%s, %s listesinin yerine geçti (requirement'ların çoğu aynı)
+a definition row of the RS that is quoted in a test case has changed. Affected test cases:%s	bir test case'in kullandığı RS tanım satırı değişti. Etkilenen test case'ler:%s
+Next: %s	Sıradaki: %s
+the RS comes first, the VP is compared with it: %s	önce RS okunmalı, VP onunla karşılaştırılıyor: %s
+no requirement of the RS was found in the column '%s'. Compare the IDs above with the names of the files below req/	'%s' sütununda RS'teki hiçbir requirement yok. Yukarıdaki ID'leri req/ altındaki dosya adlarıyla karşılaştır
+%s replaces %s (most of the tests are the same)	%s, %s listesinin yerine geçti (testlerin çoğu aynı)
+no VP was read yet: %s	henüz VP okunmadı: %s
+the comparison did not run to its end	karşılaştırma sonuna kadar gitmedi
+RS: %s requirements. VP: %s tests with %s of these requirements	RS: %s requirement. VP: %s test, bu requirement'lardan %s tanesi geçiyor
+In the RS but not in the VP: %s:%s	RS'te var, VP'de yok: %s:%s
+In the VP but not in the RS: %s:%s	VP'de var, RS'te yok: %s:%s
+The requirement text in the VP is not the same as in the RS: %s:%s	VP'deki requirement metni RS ile aynı değil: %s:%s
+Cells of the VP that could not be read completely: %s:%s	VP'de tam okunamayan hücre: %s:%s
+Tests in the VP without a requirement: %s	VP'de requirement'ı olmayan test: %s
+IDs that were completed or corrected while reading, look at them once: %s	Okurken tamamlanan ya da düzeltilen ID, bir kez göz at: %s
+All of them with their row: %s	Hepsi satır numarasıyla burada: %s
+%s is missing. Copy opencode.example.json to it and write the address of the model server inside the company	%s yok. opencode.example.json dosyasını bu adla kopyala ve içerideki model sunucusunun adresini yaz
+models on the internet are not closed in %s. Add the "policies" lines of opencode.example.json	%s içinde internetteki modeller kapalı değil. opencode.example.json'daki "policies" satırlarını ekle
+sharing of sessions is not closed in %s. Add this line: "share": "disabled"	%s içinde oturum paylaşımı kapalı değil. Şu satırı ekle: "share": "disabled"
+no model is allowed in %s, see the "policies" lines of opencode.example.json	%s içinde hiçbir modele izin yok, opencode.example.json'daki "policies" satırlarına bak
+the provider '%s' is allowed in %s but has no baseURL there, so it is a model on the internet	'%s' sağlayıcısına %s içinde izin var ama baseURL yok, yani internetteki bir model
+the address of the model, '%s', is not a private one. If it is the server inside the company write it into MODEL_HOST in settings.sh	modelin adresi '%s' iç ağ adresi değil. İçerideki sunucuysa settings.sh içinde MODEL_HOST'a yaz
 new: %s, changed: %s, no longer in the list: %s	yeni: %s, değişen: %s, listeden çıkan: %s
 %s changed. Affected test cases:%s	%s değişti. Etkilenen test case'ler:%s
 %s is no longer in the list. Affected test cases:%s	%s artık listede yok. Etkilenen test case'ler:%s
@@ -139,6 +166,9 @@ NOTE: %s line(s) of the requirement texts are not in English. They are copied as
 invalid Req ID: '%s'	geçersiz Req ID: '%s'
 %s does not exist. First run: %s	%s yok. Önce çalıştır: %s
 %s: req_text written from the list	%s: req_text listeden yazıldı
+there is no test '%s' in the VP, see %s	VP'de '%s' diye bir test yok, bak: %s
+%s: no valid answer for%s, it will be asked again next time (%s)	%s: şunlar için geçerli cevap yok:%s. Bir dahaki sefere yeniden sorulacak (%s)
+The list: %s	Liste: %s
 the folder req/ is empty. First run: %s	req/ klasörü boş. Önce çalıştır: %s
 limit reached (%s), run it again for the rest	sınıra gelindi (%s), kalanı için yeniden çalıştır
 %s: no valid answer, it will be tried again next time (%s)	%s: geçerli cevap yok, bir dahaki sefere yeniden denenecek (%s)
@@ -151,6 +181,9 @@ Without a test case:%s	Test case'i olmayan:%s
 Requirement that is not in the list: %s (%s)	Listede olmayan requirement: %s (%s)
 Test without a test case: %s	Test case'i olmayan test: %s
 Matrix: %s	Matris: %s
+Not verified by a test (NO_TEST in settings.sh): %s	Testle doğrulanmayan (settings.sh, NO_TEST): %s
+Not verified by a test (NO_TEST in settings.sh), not looked for in the VP: %s	Testle doğrulanmayan (settings.sh, NO_TEST), VP'de aranmadı: %s
+Requirements that are not in the VP: %s. Rows to add to the VP: %s (%s)	VP'de olmayan requirement: %s. VP'ye eklenecek satır: %s (%s)
 the file name must start with tc_ and have only small letters, digits and _	dosya adı tc_ ile başlamalı; sadece küçük harf, rakam ve _ olabilir
 the same name is in more than one tc folder	aynı ad birden fazla tc klasöründe var
 there is a tab in the file, YAML uses spaces	dosyada sekme (tab) var, YAML boşluk ister
@@ -160,6 +193,13 @@ field '%s' is empty	'%s' alanı boş
 there is no valid Req ID in the req field (REQ_PATTERN: %s)	req alanında geçerli bir Req ID yok (REQ_PATTERN: %s)
 %s is not in the requirement list	%s requirement listesinde yok
 req_text is not the same as the text of %s in the list. To write the text of the list: %s	req_text, listedeki %s metniyle aynı değil. Listedeki metni yazmak için: %s
+the text of '%s' in req_text is no longer in the RS	req_text içindeki '%s' metni artık RS'te yok
+'%s' is named but its text is not in req_text. To write it: %s	'%s' geçiyor ama metni req_text içinde yok. Yazmak için: %s
+there is no '%s'	'%s' diye bir satır yok
+field 'vp_test' is empty: under which test of the VP does it belong	'vp_test' alanı boş: VP'deki hangi testin altına giriyor
+the VP has no test '%s'. Use a name from vp/tests.tsv, or 'NEW <name>'	VP'de '%s' diye bir test yok. vp/tests.tsv içinden bir ad ya da 'NEW <ad>' yaz
+the test is new in the VP, it goes into vp/update.csv (tools/trace.sh)	bu test VP'de yeni, vp/update.csv listesine girer (tools/trace.sh)
+the VP does not list%s under '%s', it goes into vp/update.csv (tools/trace.sh)	VP%s requirement'ını '%s' altında göstermiyor, vp/update.csv listesine girer (tools/trace.sh)
 checker '%s' has no name, e.g. 'scoreboard timer_sb'	'%s' checker'ının adı yok, ör. 'scoreboard timer_sb'
 invalid checker '%s'. Use: in_test, scoreboard <name>, sva <name>, subscriber <name>	geçersiz checker '%s'. Şunlardan biri olmalı: in_test, scoreboard <ad>, sva <ad>, subscriber <ad>
 there is no example test %s	örnek test yok: %s

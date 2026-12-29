@@ -2,6 +2,7 @@
 req: REQ-DEMO-001
 req_text: |
   Bits [15:0] of the PERIOD register shall be readable and writable, and shall be 0 after reset. Bits [31:16] shall always read 0.
+vp_test: 'Register access'
 stimulus: |
   1. Write 0x12345678 to PERIOD and read it.
 expected: |

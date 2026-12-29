@@ -3,7 +3,9 @@
 UVM verification project under DO-254 (DAL A/B/C). The AI writes, scripts measure, a person decides.
 
 ## Folders
-- `req/<Req ID>.txt`: requirement text, written by a script, never edited. `.extra`: other columns such as the DAL
+- RS = requirement specification: all interfaces and requirements. `req/<Req ID>.txt`: text of a requirement, `.extra`: other columns such as the DAL, `req/rows.tsv`: every row of the RS with its number, also interface and register definitions
+- VP = verification procedure: which test covers which requirement. `vp/<test>.txt`: text of a test, `vp/map.tsv`: test and requirement
+- `req/` and `vp/` are written by scripts from the exported lists and are never edited
 - `tc/<state>/<tc>.yaml`: test case. Its state is the folder it is in. Only scripts move it between folders
 - `tests/generated/`: generated tests. `tests/examples/`: clean examples
 - `prompt/tasks.svh`: all tasks a test may use. `prompt/constants.svh`: register addresses and bits
@@ -16,7 +18,7 @@ UVM verification project under DO-254 (DAL A/B/C). The AI writes, scripts measur
 - SystemVerilog files contain only ASCII characters.
 
 ## Always
-- The requirement text is the only source of the expected behavior. The RTL is not read, and no expected value is written from the RTL.
+- The RS is the only source of the expected behavior. The VP can be incomplete or wrong: if it says something else than the RS, the RS counts and the difference is reported. The RTL is not read, and no expected value is written from the RTL.
 - Do not make up a value, signal or class you do not know. Report it with `MISSING:`, `NOT FOUND:` or in `open_questions`.
 - RTL, testbench, checkers, scoreboards, scripts and requirement files are not changed.
 - Project information stays inside: nothing is sent to the web, to sharing services or to an external model.

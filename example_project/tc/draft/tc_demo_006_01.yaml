@@ -1,6 +1,7 @@
 req: REQ-DEMO-006
 req_text: |
   The status interface shall send the constant packet A5 01 3C E2 with a period of 2 us (+/-5%). The first packet shall start within 2.1 us after the end of reset.
+vp_test: 'Status packet'
 stimulus: |
   1. Wait for 10 packets after reset.
   2. Wait for 10 more packets while there is register traffic (random writes and reads of PERIOD).

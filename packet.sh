@@ -63,6 +63,11 @@ sections_1_6() {
   if [ "$n" -gt 0 ]; then echo "**WARNINGS ($n)**"; echo; cat "$tmp/warnings"; else echo "The script found no warning."; fi
   echo; echo "## 1. Identification"; echo; echo "| Field | Value |"; echo "| --- | --- |"
   echo "| Test case | $tc |"; echo "| Req ID | $(printf '%s' "$ids" | tr '\n' ' ') |"; echo "| Date of the run | $(info date) |"
+  if yaml_filled "$y" vp_test; then
+    case "$(vp_state "$y")" in
+      OK) in_vp=', the VP lists the requirement there' ;; MISSING*) in_vp=', the VP does not list the requirement there yet' ;; UNKNOWN) in_vp=', not found in the VP' ;; *) in_vp='' ;; esac
+    echo "| Test in the VP | $(yaml_get "$y" vp_test | one_line)$in_vp |"
+  fi
   echo "| RTL revision | $(info rtl) |"; echo "| Testbench revision | $(info tb) |"; echo "| Simulator | $(info vsim) |"; echo "| Machine | $(info host) |"
   echo "| Test written by | $(info author), skill $(info skill) |"
   echo "| Expected result approved by | $(yaml_get "$y" approved_by), $(yaml_get "$y" approval_date) |"

@@ -2,6 +2,7 @@ req: REQ-DEMO-003
 req_text: |
   When CTRL.IRQ_EN is 1 and STATUS.DONE becomes 1, the irq output shall become 1 within 2 clock cycles.
   While STATUS.DONE is 0, the irq output shall be 0.
+vp_test: 'Timer interrupt'
 stimulus: |
   1. Write a random value between 8 and 40 to PERIOD.
   2. Write EN=1, IRQ_EN=1 to CTRL.

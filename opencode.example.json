@@ -19,6 +19,8 @@
       }
     }
   },
+  "share": "disabled",
+  "update": "disable",
   "policies": [
     { "action": "provider.use", "resource": "*", "effect": "deny" },
     { "action": "provider.use", "resource": "local", "effect": "allow" },

@@ -18,6 +18,10 @@ TB_DIRS='tb'            # [VERIFY] separate with spaces if there are several. tb
 HIERARCHY='dut tb_top env'      # [VERIFY] names a test must not reach into with a dot: DUT instance, testbench top, env
 REQ_PATTERN='REQ-[A-Za-z0-9_-]+'  # [VERIFY] format of the requirement IDs
 
+NO_TEST=''              # requirements that are not verified by a test: a grep -E pattern for the extra columns of the RS (req/<ID>.extra),
+                        # e.g. '^Method: (Analysis|Inspection)'. They get no test case and are not reported as missing in the VP
+OLD_TESTS=''            # [VERIFY] folders of the existing tests, e.g. 'tb/tests'. The code of a test of the VP is looked up there by its name
+
 GUARD_EXCLUDE=''        # if the build itself writes files below rtl/ or tb/: a grep pattern, e.g. 'tb/gen/[^ ]*'
 
 # --- Language ---------------------------------------------------------------
@@ -27,6 +31,8 @@ LANG_ALLOW=''           # words the language check must accept, separated with s
 # --- AI ---------------------------------------------------------------------
 OPENCODE='opencode'
 MODEL=''                # [VERIFY] e.g. 'local/deepseek'. If empty, the model in opencode.json is used
+OPENCODE_JSON='opencode.json'   # the scripts send nothing to a model while this file allows a model outside the company or sharing
+MODEL_HOST=''           # only if the address of your model server is not a private one (10.x, 172.16-31.x, 192.168.x): its host name
 AI_TIMEOUT=2400         # seconds, upper limit for writing one test
 AI_RETRIES=3            # attempts while the model is busy
 AI_RETRY_WAIT=300       # seconds between attempts

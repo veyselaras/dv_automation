@@ -2,7 +2,7 @@
 name: uvm-test
 description: Rules for writing a UVM test below tests/generated from an approved test case. Load it before writing or correcting a test.
 metadata:
-  version: "3"
+  version: "4"
 ---
 # Writing a UVM test
 
@@ -13,6 +13,7 @@ The only job of the test is to create the condition in the requirement and to me
 ```systemverilog
 // Test case : tc_demo_001_01
 // Req       : REQ-DEMO-001
+// VP test   : Register defaults
 class tc_demo_001_01 extends generated_base_test;
   `uvm_component_utils(tc_demo_001_01)
 
@@ -28,6 +29,7 @@ endclass
 ```
 
 - File name = class name = name of the test case. One class per file.
+- `VP test` is the `vp_test` field of the test case. Leave the line out if the field is empty or has a character that is not ASCII.
 - Only `scenario()` is written. A helper task, if needed, goes into the same class.
 - No include guard, `define, `include, `ifdef and no phase function (run_phase, check_phase...).
 - For register addresses and bits use the names in `constants.svh`, not numbers.

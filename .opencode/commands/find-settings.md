@@ -10,7 +10,7 @@ What to find:
 1. RUN_CMD: which make variable is connected to `-sv_seed` in the `vsim` call? If there is none, a seed cannot be given today: write which line needs what.
 2. SIM_LOG: does the simulation log go to the screen, or to a file with `-l` or `-logfile`? If it is a file, write its path with @TEST@ and @SEED@.
 3. WAVE_FILE: path of the `-wlf` file or of the default wave file.
-4. RTL_DIRS and TB_DIRS: folders of the files in the compile list.
+4. RTL_DIRS and TB_DIRS: folders of the files in the compile list. OLD_TESTS: the folders among them with the test classes.
 5. HIERARCHY: name of the top testbench module, name of the DUT instance in it, and name of the env variable in the base test.
 6. Does `make sim_debug` without TEST_NAME only compile, or does it also run a default test?
 7. In which folder is the `work` library created?

@@ -18,9 +18,13 @@ sample() { sed -n "s/^$1	//p" "$PKG/tr/selftest_samples.tsv"; }
 WHO='A. Tester'; [ "$TR" = 1 ] && WHO=$(sample person)
 REQ2='The counter shall expire after 10 cycles (T = 25 °C).'; [ "$TR" = 1 ] && REQ2=$(sample req_text)     # not English on purpose
 
-P="$G/project"; cp -r "$PKG/example_project" "$P"; bash "$PKG/tools/install.sh" "$P" > "$G/install.txt" 2>&1 || { cat "$G/install.txt"; exit 1; }
-cd "$P" || exit 1
-sed -i -e "s/^AI_RETRY_WAIT=.*/AI_RETRY_WAIT=0/" -e "s/^AI_RETRIES=.*/AI_RETRIES=2/" -e "s/^PERSON=.*/PERSON='$WHO'/" -e "s/^NIGHT_LIMIT=.*/NIGHT_LIMIT=50/" -e "s|^MODEL=.*|MODEL='fake/model'|" settings.sh
+new_project() {  # <folder>
+  cp -r "$PKG/example_project" "$1"; bash "$PKG/tools/install.sh" "$1" > "$G/install.txt" 2>&1 || { cat "$G/install.txt"; exit 1; }
+  cd "$1" || exit 1
+  sed -i -e "s/^AI_RETRY_WAIT=.*/AI_RETRY_WAIT=0/" -e "s/^AI_RETRIES=.*/AI_RETRIES=2/" -e "s/^PERSON=.*/PERSON='$WHO'/" -e "s/^NIGHT_LIMIT=.*/NIGHT_LIMIT=50/" -e "s|^MODEL=.*|MODEL='fake/model'|" settings.sh
+  sed 's/MODEL-SERVER/127.0.0.1/' opencode.example.json > opencode.json
+}
+P="$G/project"; new_project "$P"
 printf 'ID;Text;DAL\n;Section 1;\nREQ-DEMO-001;The PERIOD register shall start at zero.;A\nREQ-DEMO-002;%s;B\nREQ-DEMO-005;Requirement without a test case.;C\n' "$REQ2" > list.csv
 tc() {  # <name> <state> [checker] [open question] [reject note]
   printf "req: REQ-DEMO-001\nreq_text: |\n  The PERIOD register shall start at zero.\nstimulus: |\n  1. Write to PERIOD\nexpected: |\n  - PERIOD reads 0x5\nchecker: %s\nexample: example_irq_timing\nopen_questions: '%s'\napproved_by: '%s'\napproval_date: '%s'\nreject_note: '%s'\n" \
@@ -103,14 +107,14 @@ tools/lock.sh "scoreboard timer_sb" "again" tb/demo_env.svh > /dev/null; ./night
 cp "$G/settings" settings.sh; rm -f old_oc
 
 echo "== Reports"
-tools/trace.sh > "$G/last" 2>&1; has log/trace.csv '"REQ-DEMO-005";"NO TEST CASE"' "trace: requirement without a test case"; has log/trace.csv 'tc_a_pass";"done".*3/3 passed.*B. Reviewer' "trace: finished line"
+tools/trace.sh > "$G/last" 2>&1; has log/trace.csv '"REQ-DEMO-005";"";"NO TEST CASE"' "trace: requirement without a test case"; has log/trace.csv 'tc_a_pass";"done".*3/3 passed.*B. Reviewer' "trace: finished line"
 tools/weekly.sh > "$G/week" 2>&1; has "$G/week" 'Reject rate +: 80% \(4/5\)' "weekly: reject rate"; has "$G/week" 'Compiled at first try +: 9[0-9]%' "weekly: compile rate"; has log/rejected.csv '"fake/model";"[0-9]+-[0-9a-f]+";"1";"review"' "the reject record has the model and the skill version"
 
 echo "== Language"
 keys() {  # message formats used by the scripts
   grep -hoE "(^|[^-A-Za-z_\"'])(say|die|why|note|E|W|show) (\"([^\"\\\\]|\\\\.)*\"|'[^']*')" ./*.sh tools/*.sh | sed -E "s/^[^A-Za-z]?(say|die|why|note|E|W|show) .//; s/.\$//" | grep -v '^[$]'
-  sed -n -E "s/^[A-Z_]+='([A-Z][^']*%[sd][^']*|ERROR: [^']*|[^']*, line %d[^']*|%d [^']*)'.*/\1/p" tools/split_reqs.sh
-  printf '%s\n' ERROR WARNING 'no data' '%s is not in any tc folder' '%s is in more than one tc folder, delete the extra one' '%s changed. Affected test cases:%s' '%s is no longer in the list. Affected test cases:%s'
+  printf '%s\n' ERROR WARNING 'no data' '%s is not in any tc folder' '%s is in more than one tc folder, delete the extra one' '%s changed. Affected test cases:%s' '%s is no longer in the list. Affected test cases:%s' \
+    'a definition row of the RS that is quoted in a test case has changed. Affected test cases:%s'
 }
 holders() { grep -oE '%[sd]' <<< "$1" | tr -d '\n'; }
 if [ "$TR" = 1 ]; then
@@ -139,6 +143,41 @@ if [ "$TR" = 1 ]; then
   does "no Turkish text in any file the flow wrote" tools/lang_check.sh tc tests prompt tb reviews log checker_locks.csv .opencode AGENTS.md
 else echo "  skipped: tr/ is missing"; fi
 rm -rf tr; rm -f tc/approved/*.yaml; tc tc_z_pass approved; FORCE_UI=1 ./nightly.sh > "$G/last" 2>&1; state tc_z_pass review; has "$G/last" 'finished' "it also runs without the tr folder, with English messages"
+
+echo "== RS and VP"
+new_project "$G/vp"
+does "split_reqs: the RS is read, with a title and headings above the requirements" tools/split_reqs.sh rs.csv ID Text
+has req/rows.tsv 'STATUS: address 0x8' "the interface and register rows are kept"
+does "split_vp: the VP is read and compared" tools/split_vp.sh vp.csv Test Requirement
+has vp/gaps.csv '"NOT IN VP";"REQ-DEMO-004"' "found a requirement that the VP does not have"; has vp/gaps.csv '"NOT IN RS";"REQ-DEMO-060".*maybe REQ-DEMO-006' "found an ID that is not in the RS, with a suggestion"
+has vp/gaps.csv '"TEXT DIFFERS";"REQ-DEMO-003".*RS: .*within 2 clock.* / VP: .*within 3 clock' "found an old requirement text in the VP"; has vp/gaps.csv '"NO REQUIREMENT";"";"Power-up"' "found a test without a requirement"
+has vp/map.tsv 'Register defaults.REQ-DEMO-008' "an empty test cell belongs to the test above"; has vp/map.tsv 'Register access.REQ-DEMO-008' "'REQ-DEMO-001, 008' is read as two IDs"; has vp/map.tsv 'Timer interrupt.REQ-DEMO-003' "'REQ_DEMO_003' is recognized"
+hasnt vp/tests.tsv 'Register tests' "a heading is not a test"; has vp/Timer_interrupt.txt '^Expected result: irq becomes 1 within 3' "the text of a VP test is kept word for word"
+printf 'Req,Step\n"Reset, all",\nREQ-DEMO-001..003,"read ""PERIOD"""\n' > odd.csv; bash prompt/convert_template.sh odd.csv simple.csv 2> "$G/last"; has "$G/last" 'rows read: 3, written: 1' "convert_template: a list with another layout is converted"
+sed -e 's/60;/06;/' vp.csv > vp_b.csv; tools/split_vp.sh vp_b.csv Test Requirement > "$G/last"; has "$G/last" 'vp_b.csv replaces vp.csv' "a new version of the VP replaces the old one"; hasnt vp/gaps.csv 'REQ-DEMO-06' "the corrected ID is no longer in the list"
+tools/draft.sh --show-tc REQ-DEMO-003 > "$G/last"; has "$G/last" 'listed under: Timer interrupt' "the model sees the test of the VP"; has "$G/last" 'RS row 6: irq: output' "the model sees the definition of the signal in the RS"
+rm -f tc/draft/*.yaml; does "draft: a requirement that the VP does not have" tools/draft.sh REQ-DEMO-004
+y=tc/draft/tc_demo_004_01.yaml; has $y '^  \[RS row 9\] CTRL: address 0x0' "the RS row that the test case names is copied into it"; has "$G/last" 'WARNING tc_demo_004_01: the test is new in the VP' "a new test for the VP is reported"
+sed -i "s/^NO_TEST=''/NO_TEST='^Method: Analysis'/" settings.sh; tools/split_vp.sh --compare > "$G/last"; hasnt vp/gaps.csv 'NOT IN VP";"REQ-DEMO-009' "a requirement that is verified by analysis is not missing in the VP"
+tools/draft.sh --not-in-vp > "$G/last" 2>&1; if [ "$(ls tc/draft | wc -l)" = 3 ]; then ok "draft --not-in-vp: only the 3 requirements that the VP does not have"; else bad "draft --not-in-vp: only the 3 requirements that the VP does not have" "$(ls tc/draft | tr '\n' ' ')"; fi
+sed "s/^vp_test: .*/vp_test: 'Register tests'/" $y > tc/draft/tc_v_name.yaml; refuses "yaml_check: caught a test that the VP does not have" "the VP has no test 'Register tests'" tools/yaml_check.sh tc/draft/tc_v_name.yaml
+sed 's/RS row 9)/RS row 99)/' $y > tc/draft/tc_v_name.yaml; refuses "yaml_check: caught an RS row that does not exist" "there is no 'RS row 99'" tools/yaml_check.sh tc/draft/tc_v_name.yaml; rm -f tc/draft/tc_v_name.yaml
+sed 's/bit 1 = IRQ_EN/bit 2 = IRQ_EN/' rs.csv > rs_b.csv; tools/split_reqs.sh rs_b.csv ID Text > "$G/last"; has "$G/last" 'definition row of the RS.*tc_demo_004_01' "a changed register row names the test cases that use it"
+refuses "yaml_check: caught the old text of the register row" "the text of 'RS row 9' in req_text is no longer in the RS" tools/yaml_check.sh $y; tools/draft.sh --text tc_demo_004_01 > "$G/last"; has $y '^  \[RS row 9\].*bit 2 = IRQ_EN' "draft --text writes the new text"
+echo y | ./approve.sh tc_demo_004_01 > "$G/last" 2>&1; tools/trace.sh > "$G/last" 2>&1; has vp/update.csv '"Address error";"REQ-DEMO-004";"new test"' "trace: rows to add to the VP"; has log/trace.csv '"REQ-DEMO-005";"NOT IN THE VP"' "trace: a requirement that the VP does not have"
+tools/draft.sh --review-vp Register_defaults > "$G/last" 2>&1; has vp/review.csv '"Register defaults";"REQ-DEMO-001";"PARTIAL"' "review-vp: the answer is recorded"; has "$G/last" 'no valid answer for REQ-DEMO-008' "review-vp: a requirement without an answer is reported"; hasnt vp/review.csv 'REQ-DEMO-099' "review-vp: an ID that is not under the test is not recorded"
+rm -f tc/*/*.yaml; tc tc_v_pass approved; sed -i "s/^stimulus:/vp_test: 'Timer expiry'\nstimulus:/" tc/approved/tc_v_pass.yaml; tools/draft.sh --text tc_v_pass > /dev/null; ./nightly.sh > "$G/last" 2>&1; has reviews/tc_v_pass.md 'Test in the VP \| Timer expiry, the VP does not list the requirement there yet' "the packet has the test of the VP"
+rm -rf req vp; tools/split_reqs.sh rs.csv ID Text > /dev/null; tools/split_vp.sh simple.csv Test Requirement > "$G/last"; has vp/map.tsv 'Reset, all.REQ-DEMO-002' "'REQ-DEMO-001..003' is read as a range"; has vp/gaps.csv '"EXPANDED".*REQ-DEMO-001 REQ-DEMO-002 REQ-DEMO-003' "and it is listed for a look"
+printf 'Req;Tests\nREQ-DEMO-004;"tc_reset\ntc_defaults"\n' > by_req.csv; tools/split_vp.sh by_req.csv Tests Req > "$G/last"; has vp/map.tsv 'tc_defaults.REQ-DEMO-004' "a cell with several tests is read"
+rm -rf req vp; printf 'ID,Text\r\nREQ-DEMO-001,"first line\nsecond, 5 \261 1"\r\n' > cp.csv; tools/split_reqs.sh cp.csv ID Text > "$G/last"; if [ "$(cat req/REQ-DEMO-001.txt)" = "$(printf 'first line\nsecond, 5 \302\261 1')" ]; then ok "a list with commas, Windows encoding and a line break in a cell"; else bad "a list with commas, Windows encoding and a line break in a cell" "$(cat req/REQ-DEMO-001.txt)"; fi
+printf 'ID\tText\r\nREQ-DEMO-002\ttext; with, all\r\n' | iconv -f UTF-8 -t UTF-16 > u16.txt; tools/split_reqs.sh u16.txt ID Text > "$G/last"; has req/REQ-DEMO-002.txt '^text; with, all$' "a list saved as Unicode text (UTF-16, tabs)"
+rm -rf req vp; printf 'ID;Text;Type\nREQ-DEMO-001;1. Interfaces;Heading\nREQ-DEMO-002;The irq shall be 1.;Requirement\n' > typed.csv; tools/split_reqs.sh typed.csv ID Text "Type=Requirement" > "$G/last"; if [ "$(cd req && ls ./*.txt)" = ./REQ-DEMO-002.txt ]; then ok "a heading that has an ID is not a requirement"; else bad "a heading that has an ID is not a requirement" "$(ls req)"; fi
+rm -rf req vp; printf 'Requirements\n[REQ-DEMO-001] The irq shall be 1.\nREQ-DEMO-002:\302\240The timer shall stop.\n' > one.csv; tools/split_reqs.sh one.csv 1 1 > "$G/last"; if [ "$(cat req/REQ-DEMO-00[12].txt)" = "$(printf 'The irq shall be 1.\nThe timer shall stop.')" ]; then ok "ID and text in one cell"; else bad "ID and text in one cell" "$(cat req/*.txt)"; fi
+echo "== Nothing goes to a model outside"
+sed -i 's/"share": "disabled",//' opencode.json; tools/draft.sh --show-tc REQ-DEMO-003 > "$G/last" 2>&1; has "$G/last" '^STOP: sharing' "no text of the RS while sharing is open"; hasnt "$G/last" 'irq' "the text is really not printed"
+sed 's|http://MODEL-SERVER:8000|https://api.example.com|' opencode.example.json > opencode.json; refuses "draft: did not start with a model outside" 'api.example.com.*not a private one' tools/draft.sh REQ-DEMO-002
+sed -e 's/MODEL-SERVER/127.0.0.1/' -e '/"policies"/,/\]/d' -e 's/"update": "disable",/"update": "disable"/' opencode.example.json > opencode.json; ./nightly.sh > "$G/last" 2>&1; has log/summary.txt 'STOPPED: models on the internet are not closed' "nightly: did not start while models on the internet are allowed"
+tools/split_reqs.sh rs.csv ID Text > /dev/null; for a in vp.csv rs.csv; do if tools/split_vp.sh $a | grep -q '^STOP'; then ok "no preview of $a either"; else bad "no preview of $a either"; fi; done
 
 echo; echo "Result: $passed ok, $failed FAILED ($(bash --version | head -1 | sed 's/.*version \([0-9.]*\).*/bash \1/'), $(awk -W version 2>&1 < /dev/null | head -1 | cut -c1-30))"
 [ "${1:-}" = --keep ] && echo "Folder: $P"
