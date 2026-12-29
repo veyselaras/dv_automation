@@ -2,6 +2,7 @@
 # scan_vip.sh <vip folder>              lists the classes that look like transactions
 # scan_vip.sh <vip folder> <class...>   time functions, fields, other functions and parent classes of a class
 # scan_vip.sh <vip folder> <file...>    VIP classes used in these files (e.g. the existing subscriber)
+# With VIP_INDEX and VIP_SOURCES (tools/vip.sh class) the lists of vip_text/ are used instead of reading the folder again.
 # Only reads, changes nothing. It does not open encrypted parts, it says that they are encrypted.
 . "$(dirname "$0")/common.sh"
 LIMIT=60                                             # at most this many fields and this many functions per class
@@ -11,6 +12,7 @@ V=${1%/}; shift
 g=$(mktemp -d) || exit 1; trap 'rm -rf "$g"' EXIT
 
 # -------------------------------------------------------------- Class index --
+if [ -s "${VIP_INDEX:-}" ]; then V='the VIP folders'; cp "$VIP_INDEX" "$g/index"; tr '\n' '\0' < "$VIP_SOURCES" > "$g/files"; else
 find -L "$V" -type f \( -name '*.sv' -o -name '*.svh' -o -name '*.svp' -o -name '*.svhp' -o -name '*.v' -o -name '*.vh' -o -name '*.vp' -o -name '*.svi' \) \
   -print0 2>/dev/null > "$g/files"
 [ -s "$g/files" ] || die 'there is no SystemVerilog file below %s' "$V"
@@ -18,6 +20,7 @@ xargs -0 grep -HnaE '^[[:space:]]*(virtual[[:space:]]+)?class[[:space:]]+[A-Za-z
   awk '{ i = index($0, ":"); d = substr($0, 1, i - 1); r = substr($0, i + 1); i = index(r, ":"); n = substr(r, 1, i - 1); s = substr(r, i + 1)
          sub(/^[ \t]*(virtual[ \t]+)?class[ \t]+((automatic|static)[ \t]+)?/, "", s); ad = s; sub(/[^A-Za-z0-9_].*/, "", ad)
          if (ad !~ /^uvm_/) print ad "\t" d "\t" n }' > "$g/index"
+fi
 [ -s "$g/index" ] || die 'no class definition below %s. The files may be fully encrypted or a compiled library' "$V"
 
 encrypted() { grep -qaiE '^[[:space:]]*`(pragma[[:space:]]+protect|protected|protect)' "$1"; }
@@ -164,4 +167,4 @@ if [ "$n_files" -gt 0 ]; then
 else
   for name in $classes; do print_class "$name" 0; done
 fi
-time_units
+[ -s "${VIP_INDEX:-}" ] || time_units

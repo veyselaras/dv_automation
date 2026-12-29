@@ -1,6 +1,6 @@
 # Kurulum ve kullanım (Türkçe)
 
-Bu klasör (`tr/`) sadece senin için: ekran mesajlarının Türkçesi, rehber, günlük liste, sabah özeti (`ozet.txt`). Kanıt sayılan hiçbir dosya buna bağlı değildir. SVN'e koymak zorunda değilsin (bölüm 4).
+Bu klasör (`tr/`) sadece senin için: ekran mesajlarının Türkçesi, rehber, günlük liste, sabah özeti (`ozet.txt`). Kanıt sayılan hiçbir dosya buna bağlı değildir. SVN'e koymak zorunda değilsin (bölüm 5).
 
 ## 1. Kurulum (VM'de)
 
@@ -10,7 +10,8 @@ bash selftest/run.sh                 # script'ler bu makinede çalışıyor mu. 
 bash tools/install.sh /proje/yolu    # projeye kurar, var olan dosyayı ezmez (yanına .new koyar)
 cd /proje/yolu
 vi settings.sh                       # [VERIFY] satırları. Bulmana /find-settings komutu yardım eder
-tools/install.sh --permissions       # RTL_DIRS'i agent izinlerine işler
+tools/install.sh --permissions       # RTL_DIRS'i modele kapatır, VIP_DIRS'i okumaya açar
+tools/vip.sh index                   # VIP_DIRS doluysa bir kez: VIP dokümanlarını model için aranabilir yapar (bölüm 3)
 ```
 
 OpenCode V2 gerekir (`opencode --version`). V1 bu izin dosyalarını yok sayar, script'ler V1'de başlamaz.
@@ -27,7 +28,18 @@ Model ayarı: `opencode.example.json` dosyasını `opencode.json` yap, sunucu ad
 7. Mevcut testbench'inde Türkçe mesaj ve yorum var mı: `tools/lang_check.sh tb tests`. Bulduklarını çevir, log'a onlar da basıyor.
 8. Bitince kilitle: `tools/lock.sh common "review <no>" tb/dv_common/*.sv* <base test>`
 
-## 3. Hangi dosya ne yapar
+## 3. VIP dokümanları
+
+Model VIP'yi bilmez. Dokümanların, kaynakların ve örneklerin yerini bir kez söylersin, gerisini kendi arar:
+
+1. `settings.sh` içinde `VIP_DIRS`: klasörler, aralarında boşlukla. Bütün VIP kurulumunu veriyorsan `VIP_ONLY` satırına protokolleri yaz (ör. `axi4 uart common`), yoksa kullanmadığın protokoller de aramaya karışır.
+2. `tools/install.sh --permissions`: model bu klasörleri sormadan okuyabilir. RTL yine kapalıdır, `VIP_DIRS` içine RTL yazarsan script'ler durur.
+3. `tools/vip.sh index`: PDF, HTML ve metin dokümanlarını `vip_text/` altına metin olarak yazar, kaynaklardaki isimleri listeler. VIP sürümü değişince yeniden çalıştır, sadece değişeni işler.
+4. OpenCode'da `/vip <soru>`. `/write-wrapper`, `/write-adapter` ve diğer taslak komutları gerektiğinde kendileri arar.
+
+PDF için `pdftotext` gerekir (paketin adı `poppler-utils`). Taranmış PDF okunamaz, script adını söyler. `vip_text/` firma dokümanının kopyasıdır: SVN'e ve dışarı koyma.
+
+## 4. Hangi dosya ne yapar
 
 | Dosya | Ne yapar |
 | --- | --- |
@@ -42,20 +54,21 @@ Model ayarı: `opencode.example.json` dosyasını `opencode.json` yap, sunucu ad
 | `tools/lock.sh`, `independent.sh`, `official_run.sh` | Checker kilidi, bağımsız review kaydı, resmi koşu |
 | `tools/trace.sh`, `weekly.sh` | Trace matrisi, VP'ye eklenecek satırlar (`vp/update.csv`), haftalık ölçüm |
 | `tools/lang_check.sh [klasör]` | Kanıtta, testbench'te ya da log'da kalan Türkçeyi satırıyla gösterir. Argümansız: hepsi |
+| `tools/vip.sh` | VIP dokümanlarını ve kaynaklarını aranabilir yapar: `index`, `find <kelime>`, `class <sınıf>`. Aynı aramayı elle sen de yapabilirsin |
 | `tools/scan_vip.sh` | VIP klasöründen transaction sınıflarını, zaman fonksiyonlarını ve zaman birimini çıkarır. Sadece okur |
 | `tb/dv_common/base_packet_subscriber.svh` | Sabit paket: içerik, periyot, ilk paket, paket süresi. Projede sadece `setup()` yazılır |
 | `tb/dv_common/packet_watchdog.svh` | Hiç gelmeyen paketi yakalar, mevcut subscriber'a da eklenir |
-| `.opencode/` | 4 agent, 20 komut (hazır promptlar), `uvm-test` skill'i |
-| `tr/rehber.md` | İçeride yapılacaklar sırayla, öneriler, 20 promptun metni |
+| `.opencode/` | 4 agent, 21 komut (hazır promptlar), `uvm-test` skill'i |
+| `tr/rehber.md` | İçeride yapılacaklar sırayla, öneriler, 21 promptun metni |
 | `tr/gunluk_kontrol_listesi.md` | Günlük akış, 1 sayfa |
 | `prompt/tc_template.yaml` | Test case şablonu: alanlar, kim doldurur, biçim kuralları |
 | `prompt/convert_template.sh` | Düzeni farklı CSV'yi çeviren script'in şablonu, `/csv-script` bunu kullanır |
 | `prompt/example_tc.yaml`, `docs/sample_review_packet.md` | Örnek test case ve doldurulmuş inceleme paketi |
 
-## 4. SVN
+## 5. SVN
 
 ```bash
-svn propset svn:ignore -F - . <<< $'build\ncode_drafts\nopencode.json\ntr'   # tr'yi depoya koyacaksan \ntr kısmını çıkar
+svn propset svn:ignore -F - . <<< $'build\ncode_drafts\nopencode.json\nvip_text\ntr'   # tr'yi depoya koyacaksan \ntr kısmını çıkar
 svn add --depth empty log && svn propset svn:ignore '*' log    # klasör girer, içindekiler girmez
 svn propset svn:ignore generated_list.svh tests                # nightly.sh sürekli yeniden yazar
 svn propset svn:needs-lock '*' <kilitli checker dosyaları>     # çalışma kopyasında salt okunur olur
@@ -71,7 +84,7 @@ Commit mesajları da kayıttır, İngilizce yaz.
 Resmi koşunun kanıtı `official/` altına yazılır, kendi arşiv kuralına göre sakla.
 Gece koşusu için ayrı bir çalışma kopyası kullan: `nightly.sh` test listesini ve derleme klasörünü değiştirir, gündüz işinle çakışır.
 
-## 5. Deneme projesi
+## 6. Deneme projesi
 
 `example_project/` uydurma bir zamanlayıcıdır. Gerçek projeden önce akışı bununla dene:
 
@@ -92,14 +105,15 @@ tools/lock.sh "scoreboard timer_sb" "trial" tb/demo_env.svh
 tools/lock.sh "subscriber status_sub" "trial" tb/demo_env.svh
 ```
 
-## 6. Ne denendi, ne denenmedi
+## 7. Ne denendi, ne denenmedi
 
 | Denendi | Denenmedi |
 | --- | --- |
-| Script'ler: sahte log ve sahte modelle 151 kontrol (bash 5.2; gawk, mawk, busybox awk) | Senin Makefile'ın, Questa 2020.1 ve 2025, gerçek Questa log'u |
+| Script'ler: sahte log ve sahte modelle 175 kontrol (bash 5.2; gawk, mawk, busybox awk) | Senin Makefile'ın, Questa 2020.1 ve 2025, gerçek Questa log'u |
 | CSV okuma: 144 uydurma dosya Python'un okuyucusuyla karşılaştırıldı; 68 farklı ID yazımı (aralık, kısaltma, yazım hatası); 3000 requirement ve 6000 VP satırı | Senin RS ve VP dosyaların |
 | SV dosyaları ve örnek testler: UVM 2020 ile gerçek simülasyon (Verilator), UVM 1.1d ve 1.2 ile hatasız derleme (slang) | QVIP bağlantısı, eski bash (4.2-4.4) |
 | Paket subscriber'ı: 29 durum (geç, erken, bozuk, eksik, fazla, hiç gelmeyen, reset ortasında, yanlış zaman birimi...) | Uzun periyotlu gerçek trafik |
+| `vip.sh`: UVM 1.2'nin HTML ve metin dokümanları, 3 PDF kılavuz (140 sayfa), başlıklı ve dizinli uydurma PDF'ler | QVIP'nin gerçek dokümanları |
 | `scan_vip.sh`: UVM kütüphanesinin 328 sınıfı üzerinde gerçek bir ayrıştırıcıyla (slang) karşılaştırma | Gerçek VIP klasörü, şifreli dosyalar |
 | Agent izinleri ve komutlar: gerçek OpenCode 2.6.7, sahte model sunucusu | DeepSeek'in bu promptlara vereceği cevabın kalitesi |
 | Dil denetimi: 425 bin satır açık kaynak SystemVerilog'da yanlış alarm yok | Senin projendeki register ve sinyal isimleri (Türkçe olan varsa `settings.sh` içinde `LANG_ALLOW`) |

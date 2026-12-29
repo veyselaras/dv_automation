@@ -16,7 +16,7 @@ What a script found in the VIP folder:
 3. Make the mapping table: target field | field or function of the VIP | conversion | source file:line
    - packet_txn: data, start of the packet, end of the packet, err
    - bus_txn: dir, addr, data, resp
-4. Do not use any field or function that is not in the list above or in a file you read. Open the definition of a member you are not sure about with `read`. If a row of the table has no source do not write the code, list it as `NOT FOUND:` and stop.
+4. Do not use any field or function that is not in the list above or in a file you read. Open the definition of a member you are not sure about with `read`. What a member means (unit of a time, is it the start or the end) is often only in the document: `tools/vip.sh find <class> <member>`. If a row of the table has no source do not write the code, list it as `NOT FOUND:` and stop.
 5. Write the adapter: only `convert()`. Add the lines for the env (create, name of the port, connect) as a comment.
 
 Rules:

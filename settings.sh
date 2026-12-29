@@ -22,6 +22,10 @@ NO_TEST=''              # requirements that are not verified by a test: a grep -
                         # e.g. '^Method: (Analysis|Inspection)'. They get no test case and are not reported as missing in the VP
 OLD_TESTS=''            # [VERIFY] folders of the existing tests, e.g. 'tb/tests'. The code of a test of the VP is looked up there by its name
 
+VIP_DIRS=''             # [VERIFY] folders of the VIPs: documents (PDF, HTML), sources, examples, e.g. '/tools/qvip/docs /tools/qvip/examples/axi4'.
+                        # tools/vip.sh index makes them searchable for the model
+VIP_ONLY=''             # if VIP_DIRS is a large installation: only files with one of these words in their path, e.g. 'axi4 uart common'
+
 GUARD_EXCLUDE=''        # if the build itself writes files below rtl/ or tb/: a grep pattern, e.g. 'tb/gen/[^ ]*'
 
 # --- Language ---------------------------------------------------------------

@@ -14,6 +14,7 @@ What to find:
 5. HIERARCHY: name of the top testbench module, name of the DUT instance in it, and name of the env variable in the base test.
 6. Does `make sim_debug` without TEST_NAME only compile, or does it also run a default test?
 7. In which folder is the `work` library created?
+8. VIP_DIRS: where is the VIP installed? Look for include directories outside the project, for `-mvchome` in the `vsim` call, for `MvcHome` in `modelsim.ini`, and for the environment variables behind them. Name the folders with documents, sources and examples of the protocols this project uses, as far as you can see them with `glob`.
 
 Format of the answer: first the lines to paste into `settings.sh`, each ending with `# source: file:line`. Then one sentence each for 1, 6 and 7.
 Do not write a value you did not see in a file, write `NOT FOUND: <setting>`.

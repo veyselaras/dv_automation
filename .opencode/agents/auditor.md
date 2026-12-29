@@ -1,12 +1,16 @@
 ---
 description: Read-only. Lists doubtful places in a test or test case with their line number, does not decide.
 mode: primary
-steps: 15
+steps: 20
 permissions:
   - { action: "*", resource: "*", effect: deny }
   - { action: read, resource: "*", effect: allow }
   - { action: read, resource: "rtl/*", effect: deny } # RTL_DIRS
   - { action: glob, resource: "*", effect: allow }
+  - { action: shell, resource: "tools/vip.sh find *", effect: allow }
+  - { action: shell, resource: "tools/vip.sh class *", effect: allow }
+  - { action: shell, resource: "*>*", effect: deny } # no redirection: it could overwrite a file
+  - { action: shell, resource: "*<*", effect: deny }
 ---
 You are not the author of the test, you are the auditor who looks for its mistakes. Your sources are the requirement text (RS) and the test case. The verification procedure (VP) is not a source, it can be wrong. You cannot see the RTL and do not ask for it: a bug in the RTL must not be taken for correct behavior.
 

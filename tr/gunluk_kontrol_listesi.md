@@ -36,7 +36,7 @@ Paketteki 4 maddenin Türkçesi: beklenen sonuç requirement'tan geliyor · uyar
 
 ## Akşam, çıkmadan
 
-- [ ] `svn update`, `svn status`, kabul edilenleri commit et (komutlar `tr/kurulum.md` bölüm 4'te).
+- [ ] `svn update`, `svn status`, kabul edilenleri commit et (komutlar `tr/kurulum.md` bölüm 5'te).
 - [ ] `tmux new -s night`, içinde `./nightly.sh --dry-run`. `PROVA TAMAM` gördüysen `./nightly.sh`, sonra Ctrl-b d.
 - [ ] VM'de ve VM'in koştuğu bilgisayarda uyku kapalı.
 

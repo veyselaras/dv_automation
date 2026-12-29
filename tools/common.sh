@@ -460,6 +460,16 @@ json_flat() {  # <file>: one line per value, "policies.0.effect<TAB>deny". Comme
         else if (c ~ /[A-Za-z0-9.+-]/) { s = ""; for (; i <= n && (c = substr($0, i, 1)) ~ /[A-Za-z0-9.+-]/; i++) s = s c; i--; put(s) }
       } }' "$1"
 }
+holds_rtl() {  # <folder or file of the VIP>: is it in an RTL folder, or above one? The RTL must not become readable through the VIP
+  local a b r
+  a=$({ cd "$1" || cd "$(dirname "$1")"; } 2>/dev/null && pwd -P) || return 1
+  for r in $RTL_DIRS; do
+    b=$(cd "$r" 2>/dev/null && pwd -P) || continue
+    case "$a/" in "$b"/*) return 0 ;; esac
+    case "$b/" in "$a"/*) return 0 ;; esac
+  done
+  return 1
+}
 model_closed() {  # RS, VP and test cases must not leave the company: may OpenCode use only the model server inside? Sets L_REASON if not
   local f=$OPENCODE_JSON flat name url host ip
   [ -f "$f" ] || { why '%s is missing. Copy opencode.example.json to it and write the address of the model server inside the company' "$f"; return 1; }

@@ -152,6 +152,19 @@ Cells of the VP that could not be read completely: %s:%s	VP'de tam okunamayan h�
 Tests in the VP without a requirement: %s	VP'de requirement'ı olmayan test: %s
 IDs that were completed or corrected while reading, look at them once: %s	Okurken tamamlanan ya da düzeltilen ID, bir kez göz at: %s
 All of them with their row: %s	Hepsi satır numarasıyla burada: %s
+VIP_DIRS is empty in settings.sh. Write the folders of the VIP there: documents, sources, examples	settings.sh içinde VIP_DIRS boş. VIP klasörlerini oraya yaz: dokümanlar, kaynaklar, örnekler
+VIP_DIRS must not contain the RTL: %s	VIP_DIRS içinde RTL olamaz: %s
+there is no file below %s	%s altında dosya yok
+no text in it (scanned pages, or copying is not allowed): %s	içinden metin çıkmadı (taranmış sayfa ya da kopyalama yasak): %s
+[%s/%s] %s: %s pages	[%s/%s] %s: %s sayfa
+%s PDF file(s) were not read: pdftotext is missing (package poppler-utils)	%s PDF okunamadı: pdftotext yok (paket adı poppler-utils)
+Documents: %s, not readable: %s. Source files: %s, names in them: %s	Doküman: %s, okunamayan: %s. Kaynak dosya: %s, içindeki isim: %s
+Try it: %s	Dene: %s
+NOT READ, save them as PDF: %s	OKUNMADI, PDF olarak kaydet: %s
+VIP folders open for reading: %s	Okumaya açılan VIP klasörleri: %s
+WARNING: %s does not exist	UYARI: %s yok
+WARNING: VIP_DIRS must not contain the RTL: %s	UYARI: VIP_DIRS içinde RTL olamaz: %s
+Note: pdftotext is missing (package poppler-utils). The PDF documents of the VIP cannot be read without it	Not: pdftotext yok (paket adı poppler-utils). O olmadan VIP'nin PDF dokümanları okunamaz
 %s is missing. Copy opencode.example.json to it and write the address of the model server inside the company	%s yok. opencode.example.json dosyasını bu adla kopyala ve içerideki model sunucusunun adresini yaz
 models on the internet are not closed in %s. Add the "policies" lines of opencode.example.json	%s içinde internetteki modeller kapalı değil. opencode.example.json'daki "policies" satırlarını ekle
 sharing of sessions is not closed in %s. Add this line: "share": "disabled"	%s içinde oturum paylaşımı kapalı değil. Şu satırı ekle: "share": "disabled"

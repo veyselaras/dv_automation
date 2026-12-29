@@ -17,6 +17,7 @@ Method:
 1. Go back from the first error line: which accesses happened until then, was the condition of the requirement in place at that moment?
 2. Derive the expected value again yourself from the requirement text, compare it with the expected value in the test case and in the log.
 3. Look at the difference between the seeds: does it fail always or sometimes?
+4. If the message comes from the VIP (a protocol error or an assertion of the VIP) look up what it means: `tools/vip.sh find <name or number in the message>` with the shell tool, then read that place in the document. Write the page behind the evidence.
 
 Format of the answer, the most likely first, at most 3 items:
 1. <class> | evidence: <line of the log or the code, as it is> | to tell them apart look at: <which signal in the waveform, which moment, what you must see to confirm this class>

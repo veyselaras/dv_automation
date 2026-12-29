@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Fake pdftotext: a made-up document with 9 pages, a header and a footer. Page 2 is the table of contents, page 9 the index
+page() { printf 'Made-up Timer VIP guide, v1.0\n\n%b\n\nMade-up vendor    %s\n\f' "$2" "$1"; }
+page 1 'Timer VIP\nUser guide'
+page 2 '2.1 Starting a single write .......... 3\n2.2 Reading the response ............. 4'
+page 3 '2.1 Starting a single write\n\nCreate a tvip_master_write, set addr and data, and start it on the sequencer of the agent.\n\n    wr.start(env.agent.sqr);'
+page 4 '2.2 Reading the response\n\nThe \0357\0254\0201eld resp holds the response after the sequence has ended.'
+n=4; for p in delay timeout parity mode; do n=$((n + 1)); page "$n" "Parameter $p\n\nThe parameter $p of the agent, default $((n * 3))."; done
+page 9 "$(for n in 1 2 3 4 5 6 7 8 9 10 11 12; do printf 'word_%s 4, %s\\n' "$n" "$n"; done)single 3\\nwrite 3, 4"

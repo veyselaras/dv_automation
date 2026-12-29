@@ -20,7 +20,7 @@ Paket uydurma bir projede, elle yazılmış model cevaplarıyla baştan sona ça
 - Checker kilitli değilse bekler: tc/waiting_checker. Checker’ı yazar, dener, tools/lock.sh ile kilitlersin.
 - Geçmezse ya da reddedersen: tc/fail, tc/not_compiled, tc/missing, tc/forbidden. /analyze-fail sebepleri sıralar, reject.sh sebebine göre AI’a ya da taslağa geri gönderir. İkinci rette testi elle yazarsın.
 
-Test case’in durumu, içinde durduğu `tc/` klasörüdür: `ls tc/review` incelemeni bekleyenleri gösterir. OpenCode’daki 20 hazır komutun ne yaptığı bu dosyanın ikinci yarısında.
+Test case’in durumu, içinde durduğu `tc/` klasörüdür: `ls tc/review` incelemeni bekleyenleri gösterir. OpenCode’daki 21 hazır komutun ne yaptığı bu dosyanın ikinci yarısında.
 
 ### Diğer script’ler
 
@@ -33,11 +33,12 @@ Test case’in durumu, içinde durduğu `tc/` klasörüdür: `ls tc/review` ince
 | `tools/lock.sh` | Checker’ı kilitler. Kilitli dosya değişirse gece koşusu başlamaz |
 | `tools/lang_check.sh` | Testbench’te, log’da ve kayıtlarda kalan Türkçeyi bulur |
 | `tools/fail_digest.sh` | Kalan testin hatasını, log’unu ve kodunu tek çıktıda toplar, `/analyze-fail` bunu kullanır |
+| `tools/vip.sh` | VIP dokümanlarını ve kaynaklarını AI’ın arayabileceği hale getirir, aramayı da yapar |
 | `tools/scan_vip.sh` | VIP sınıflarını, zaman fonksiyonlarını ve zaman birimini listeler |
 | `tools/scan_old.sh` | Eski testlerin envanterini çıkarır |
 | `tools/trace.sh` | VP’ye eklenecek satırları (`vp/update.csv`) ve bütün matrisi çıkarır: requirement, VP, test case, test, sonuç (`log/trace.csv`) |
 | `tools/weekly.sh` | Haftalık ret oranını, ret sebeplerini ve test başına süreyi yazar |
-| `tools/install.sh` | Paketi projeye kurar, RTL klasörlerini AI’a kapatır |
+| `tools/install.sh` | Paketi projeye kurar, RTL klasörlerini AI’a kapatır, VIP klasörlerini okumaya açar |
 
 ### AI’ın dört rolü
 
@@ -49,6 +50,31 @@ Komutlar doğru rolü kendisi seçer. `settings.sh` içindeki `RTL_DIRS` klasör
 | `test-writer` | Onaylı test case’ten testi yazar ve derler | `tests/generated/` |
 | `auditor` | Şüpheli yerleri satır numarasıyla listeler, karar vermez | Hiçbir yere |
 | `drafter` | Wrapper, adapter ve checker taslağı yazar, mevcut teste eksik requirement’ı ekler. Sen düzeltip yerine koyarsın | `code_drafts/` |
+
+### AI neyi nereden biliyor
+
+Model projeni ve VIP’ni kendiliğinden bilmez. Her komut, o işe gereken bilgiyi dosyalardan alıp önüne koyar:
+
+| Bilgi | Nereden gelir |
+| --- | --- |
+| Ne test edilecek | RS’teki metin (`req/<ID>.txt`) ve VP’deki test (`vp/<test>.txt`), komut ikisini de ekler |
+| Test neyi çağırabilir | `prompt/tasks.svh` ve `prompt/constants.svh` |
+| Test nasıl yazılır | `tests/examples/` altındaki temiz örnekler ve `uvm-test` skill’i |
+| Projede VIP nasıl kullanılıyor | Komuta verdiğin çalışan dosyalar: env, sequence, subscriber |
+| VIP’nin kendisi | `VIP_DIRS` klasörlerindeki doküman, kaynak ve örnekler. `drafter` ve `auditor` işine göre kendisi arar |
+| RTL | Göremez. Beklenen değer RS’ten çıkmalı |
+
+VIP’yi bir kez gösterirsin:
+
+1. `settings.sh` içindeki `VIP_DIRS` satırına doküman, kaynak ve örnek klasörlerini yaz. Bütün kurulumu veriyorsan `VIP_ONLY` ile kullandığın protokolleri seç (ör. `axi4 uart common`).
+2. `tools/install.sh --permissions` klasörleri okumaya açar. `VIP_DIRS` içinde RTL varsa açmaz.
+3. `tools/vip.sh index` PDF, HTML ve metinleri `vip_text/` altına çevirir, kaynaklardaki isimleri listeler. VIP sürümü değişince tekrarla.
+
+Sonrasında merak ettiğini `/vip <soru>` ile sorarsın. `/write-wrapper`, `/write-adapter` ve diğer taslak komutları gerektiğinde kendileri arar, `/analyze-fail` VIP hatasının ne demek olduğuna bakar. Güvenme sırası: projede çalışan kod, kurulu VIP’nin kaynağı, doküman.
+
+Modelden her ismin yanına dosya ve satırı ya da sayfayı yazması, bulamadığını `NOT FOUND` diye listelemesi isteniyor. Yanında kaynak olmayan isme güvenme.
+
+PDF için `pdftotext` gerekir (paketin adı `poppler-utils`). Taranmış PDF okunamaz, script adını yazar. `vip_text/` firma dokümanının kopyasıdır: SVN’e koyma, dışarı çıkarma.
 
 ### Testbench ortak katmanı
 
@@ -92,7 +118,7 @@ Script’lerin, testbench ortak katmanının ve AI’ın dosyaya yazdığı her 
 | 2 | OpenCode V2’yi VM’e kur, DeepSeek’e bağla | Aşağıdaki OpenCode bölümü | `opencode run --standalone "merhaba"` cevap veriyor |
 | 3 | Projeye kur | `bash tools/install.sh <proje klasörü>` | Yanına konan `.new` dosyalarına baktın |
 | 4 | RS ve VP’yi okut, farklara bak | `/csv-columns rs.csv vp.csv`, sonra verdiği satır ve komutlar | `vp/gaps.csv` satırlarına baktın |
-| 5 | Ayarları bul | `/find-settings`, sonra `settings.sh` ve `tools/install.sh --permissions` | `[VERIFY]` satırlarının hepsi kontrol edildi |
+| 5 | Ayarları bul, VIP’yi göster | `/find-settings`, sonra `settings.sh`, `tools/install.sh --permissions` ve `tools/vip.sh index` | `[VERIFY]` satırlarının hepsi kontrol edildi, `tools/vip.sh find <kelime>` sayfa buluyor |
 | 6 | Register haritasını çıkar | `/reg-map <register dokümanı>` | Register sayısı dokümanla aynı, dosya `prompt/constants.svh` oldu |
 | 7 | Eski testleri tara | `/scan-old <klasör>` | Örnek adayları ve eksik task listesi çıktı |
 | 8 | Testbench’teki Türkçe mesajları çevir | `tools/lang_check.sh tb` | “Türkçe metin yok” yazdı |
@@ -236,7 +262,7 @@ OpenCode 2.6.7 ile sahte bir model sunucusu kurup şunları denedim:
 | --- | --- | --- |
 | V2, proje dışındaki klasörlere [varsayılan olarak izin veriyor](https://opencode.ai/docs/migrate-v1/) | Agent’larda her şey kapalı başlıyor, tek tek açılıyor | Yeni agent yazarsan ilk satır `"*"` için `deny` olsun |
 | `read` yasağı `grep` aracını kapsamıyor: RTL okuması kapalıyken grep, RTL satırını gösterdi | Hiçbir agent’ta grep yok | `RTL_DIRS` değişirse `tools/install.sh --permissions` |
-| Yıldızlı shell izni (`tools/x.sh *` gibi) çıktı yönlendirmeyi engellemiyor: denemede model RTL dosyasının üstüne yazdı | Shell sadece test yazan agent’ta var, o da tek komut: `./compile.sh` | İzin eklersen yıldız kullanma, komutun tamamını yaz |
+| Yıldızlı shell izni (`tools/x.sh *` gibi) çıktı yönlendirmeyi engellemiyor: denemede model RTL dosyasının üstüne yazdı | Shell izni üç komutla sınırlı: `./compile.sh`, `tools/vip.sh find` ve `tools/vip.sh class`. İçinde `>` ya da `<` olan komut ayrıca yasak. 29 kaçış denemesinin hepsi reddedildi | Yıldızlı izin eklersen o iki yasak satırını da ekle |
 | `opencode run "/tc ..."` komutu açmıyor, metni tam yetkili `build` agent’ına yolluyor | Toplu işleri script açıp doğru agent’a veriyor | Eğik çizgili komutları sadece arayüzde kullan |
 | Shell aracı 2 dakikada komutu arka plana atıyor | Agent, derlemeyi 10 dakika süreyle çağırıyor | Bir şey yok |
 | V1, `permissions` listesini değil `permission` alanını kullanıyor | `nightly.sh` V1 görürse başlamıyor | VM’e V2 kur |
@@ -292,6 +318,7 @@ Prompt yazmana gerek yok: hepsi pakette OpenCode komutu. Proje klasöründe `ope
 | `/find-settings` | Kurulumda bir kez | `settings.sh` için satırlar |
 | `/reg-map <dosya>` | Kurulumda, register dokümanı değişince | `code_drafts/constants.svh` |
 | `/scan-old <klasör>` | Kurulumda bir kez | Eski test envanteri, örnek adayları |
+| `/vip <soru>` | VIP’yle ilgili soru olunca | Cevap, doküman sayfası ve kaynak satırıyla |
 | `/write-wrapper <dosyalar>` | Kurulumda bir kez | `code_drafts/generated_base_test.svh` |
 | `/write-adapter <vip klasörü> <dosya>` | Arayüz başına bir kez | `code_drafts/` altında adapter |
 | `/make-example <eski test> <REQ>` | Test türü başına bir kez | `code_drafts/example_<konu>.svh` |
@@ -583,6 +610,7 @@ What to find:
 5. HIERARCHY: name of the top testbench module, name of the DUT instance in it, and name of the env variable in the base test.
 6. Does `make sim_debug` without TEST_NAME only compile, or does it also run a default test?
 7. In which folder is the `work` library created?
+8. VIP_DIRS: where is the VIP installed? Look for include directories outside the project, for `-mvchome` in the `vsim` call, for `MvcHome` in `modelsim.ini`, and for the environment variables behind them. Name the folders with documents, sources and examples of the protocols this project uses, as far as you can see them with `glob`.
 
 Format of the answer: first the lines to paste into `settings.sh`, each ending with `# source: file:line`. Then one sentence each for 1, 6 and 7.
 Do not write a value you did not see in a file, write `NOT FOUND: <setting>`.
@@ -635,6 +663,31 @@ When you are done write the number of rows in each section, no other explanation
 Answer in Turkish.
 ```
 
+### /vip
+
+```text
+Question about the VIP: $ARGUMENTS
+
+Documents that were indexed:
+
+!`tools/vip.sh list`
+
+1. Search with `tools/vip.sh find <2 to 4 words>`, in English also if the question is not: use the words that the document or the code would use. If the result does not fit, try the name of a class, a protocol term or another word, at most 6 searches.
+2. Open the place that fits best with `read`: about 60 lines, starting 15 lines before the line of the search. The answer is often on the next page: read on if it is not complete.
+3. Check it against the installed version: do the class, the fields and the functions really exist in the sources (`tools/vip.sh class <name>`), and is there an example that uses them the same way? If document and source differ, the source counts, write the difference.
+4. If this project already uses this part of the VIP, look for the call that works there and compare.
+
+Format of the answer:
+- The answer, at most 10 lines
+- The shortest code that shows it, if the question is about code. Only names you saw, with `// source: file:line` behind them. A value the project must fill in is written as `<...>`
+- Sources: document and page, file:line
+- `NOT FOUND:` what you could not find, and the words you searched for
+
+Do not write a file. Do not answer from memory: names differ between versions of a VIP. If the search finds nothing, say so.
+
+Answer in Turkish.
+```
+
 ### /write-wrapper
 
 ```text
@@ -648,11 +701,11 @@ Source code that is known to work: $ARGUMENTS
    - where the read data and the bus response are taken from when the sequence has ended
    - how a clock edge is awaited, how reset is applied
    - how the interrupt line is read
-2. Do NOT write a primitive that depends on information you could not find, add it to the `NOT FOUND:` list.
+2. If one of these is not in the sources above, for example because the project has no single read yet, look it up in the VIP with `tools/vip.sh find`. Mark such a primitive with `// NEW: from the VIP, not used in this project yet`. Do NOT write a primitive that depends on information you could not find, add it to the `NOT FOUND:` list.
 3. Write the file. Do not change the signatures.
 
 Rules:
-- Use the call exactly as it works in the existing code, do not try to make it cleaner.
+- If the existing code has the call, use it exactly as it works there, do not try to make it cleaner.
 - Even if the project has a RAL, reads and writes go directly through the bus sequence, `write()`/`mirror()` are not called: tests stay the same in projects with and without a RAL.
 - `resp` is never a constant, it is converted from the response the VIP returns. A response value you do not know becomes RESP_ERR.
 - The `data` of a read is the value seen on the bus, not the value of a model or mirror.
@@ -681,7 +734,7 @@ What a script found in the VIP folder:
 3. Make the mapping table: target field | field or function of the VIP | conversion | source file:line
    - packet_txn: data, start of the packet, end of the packet, err
    - bus_txn: dir, addr, data, resp
-4. Do not use any field or function that is not in the list above or in a file you read. Open the definition of a member you are not sure about with `read`. If a row of the table has no source do not write the code, list it as `NOT FOUND:` and stop.
+4. Do not use any field or function that is not in the list above or in a file you read. Open the definition of a member you are not sure about with `read`. What a member means (unit of a time, is it the start or the end) is often only in the document: `tools/vip.sh find <class> <member>`. If a row of the table has no source do not write the code, list it as `NOT FOUND:` and stop.
 5. Write the adapter: only `convert()`. Add the lines for the env (create, name of the port, connect) as a comment.
 
 Rules:
@@ -868,6 +921,7 @@ Method:
 1. Go back from the first error line: which accesses happened until then, was the condition of the requirement in place at that moment?
 2. Derive the expected value again yourself from the requirement text, compare it with the expected value in the test case and in the log.
 3. Look at the difference between the seeds: does it fail always or sometimes?
+4. If the message comes from the VIP (a protocol error or an assertion of the VIP) look up what it means: `tools/vip.sh find <name or number in the message>` with the shell tool, then read that place in the document. Write the page behind the evidence.
 
 Format of the answer, the most likely first, at most 3 items:
 1. <class> | evidence: <line of the log or the code, as it is> | to tell them apart look at: <which signal in the waveform, which moment, what you must see to confirm this class>

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # install.sh <project folder>  installs the automation into a project. Does not overwrite an existing file: if the content differs,
 #                              the new one is put next to it as <file>.new
-# install.sh --permissions     writes RTL_DIRS of settings.sh into the permissions of the agents (run it inside the project)
+# install.sh --permissions     writes RTL_DIRS and VIP_DIRS of settings.sh into the permissions of the agents (run it inside the project)
 # install.sh --check           are the tools that the scripts need on this machine
 case "${1:-}" in -*|'') P='' ;; *) P=$(cd "$1" 2>/dev/null && pwd) || { echo "ERROR: $1 does not exist" >&2; exit 1; } ;; esac
 . "$(dirname "$0")/common.sh"
 
-write_permissions() {  # <project>: rewrites the "# RTL_DIRS" lines of the agent files from settings.sh
-  local f d lines='' dirs
+write_permissions() {  # <project>: rewrites the "# RTL_DIRS" and "# VIP_DIRS" lines of the agent files from settings.sh
+  local f d lines='' dirs vip='' p
   # shellcheck source=/dev/null
   dirs=$(. "$1/settings.sh" > /dev/null; printf '%s' "$RTL_DIRS")
   for d in $dirs; do
@@ -15,17 +15,33 @@ write_permissions() {  # <project>: rewrites the "# RTL_DIRS" lines of the agent
     lines="$lines  - { action: read, resource: \"$d/*\", effect: deny } # RTL_DIRS
 "
   done
+  # Folders of the VIP outside the project: the agent that drafts code may read them without asking. If a folder is a link
+  # both paths are needed: OpenCode compares the path the model used
+  # shellcheck source=/dev/null
+  for d in $(. "$1/settings.sh" > /dev/null; printf '%s' "$VIP_DIRS"); do
+    p=$(cd "$1" && { cd "$d" || cd "$(dirname "$d")"; } 2>/dev/null && pwd && pwd -P) || { say 'WARNING: %s does not exist' "$d"; continue; }
+    if (cd "$1" && RTL_DIRS=$dirs && holds_rtl "$d"); then say 'WARNING: VIP_DIRS must not contain the RTL: %s' "$d"; continue; fi
+    for p in $(printf '%s\n' "$p" | sort -u); do
+      case "$p/" in "$1"/*|"$(cd "$1" && pwd -P)"/*) continue ;; esac
+      vip="$vip  - { action: external_directory, resource: \"$p/*\", effect: allow } # VIP_DIRS
+"
+    done
+  done
   for f in "$1"/.opencode/agents/*.md; do
     grep -q '# RTL_DIRS' "$f" || continue
-    L="$lines" awk '/# RTL_DIRS/ { if (!y) printf "%s", ENVIRON["L"]; y = 1; next } { print }' "$f" > "$f.tmp" && cat "$f.tmp" > "$f"; rm -f "$f.tmp"
+    L="$lines" V="$vip" awk '/# RTL_DIRS/ { if (!y) printf "%s", ENVIRON["L"]; y = 1; next } /# VIP_DIRS/ { next } { print }
+      /action: external_directory, resource: "\*", effect: ask/ { printf "%s", ENVIRON["V"] }' "$f" > "$f.tmp" && cat "$f.tmp" > "$f"; rm -f "$f.tmp"
   done
   say 'RTL folders closed to the agents: %s' "$dirs"
+  [ -z "$vip" ] || say 'VIP folders open for reading: %s' "$(printf '%s' "$vip" | sed 's/.*resource: "\([^"]*\)\/\*".*/\1/' | paste -sd' ' -)"
 }
 check_tools() {
   local a missing='' s
   for a in awk grep sed find sort diff cmp sha256sum flock timeout iconv svn svnversion; do command -v "$a" > /dev/null || missing="$missing $a"; done
   if [ -z "$missing" ]; then say 'All tools are there'; else say 'MISSING TOOLS:%s' "$missing"; fi
   find . -maxdepth 0 -printf '' 2>/dev/null || say 'MISSING: find does not know -printf (GNU find is needed)'
+  command -v pdftotext > /dev/null || command -v mutool > /dev/null || command -v gs > /dev/null ||
+    say 'Note: pdftotext is missing (package poppler-utils). The PDF documents of the VIP cannot be read without it'
   command -v tmux > /dev/null || say "Note: tmux is missing. Install it for the nightly run, or use 'nohup ./nightly.sh &'"
   if s=$(opencode --version 2>/dev/null); then
     case "$(printf '%s' "$s" | grep -oE '[0-9]+' | head -1)" in
