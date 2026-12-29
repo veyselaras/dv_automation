@@ -52,17 +52,19 @@ Komutlar doğru rolü kendisi seçer. `settings.sh` içindeki `RTL_DIRS` klasör
 
 ### Testbench ortak katmanı
 
-`tb/dv_common/` altında:
+Her arayüzün subscriber’ını ya da scoreboard’unu yine siz yazarsınız, ortak katman (`tb/dv_common/`) onların yerine geçmez. İki sebeple var: script, testin gerçekten kontrol yaptığını log’daki sayıdan anlar; AI da testi, VIP’yi bilmeden hazır task’larla yazar.
 
-| Dosya | Ne yapar |
-| --- | --- |
-| `dv_test_api.svh` | Testin çağırdığı hazır task’lar: `bus_write`, `check_reg`, `check_irq`, `wait_checks` |
-| `generated_base_test.template.svh` | Wrapper: o task’ları senin VIP’ne bağlayan tek yer, bir kez sen doldurursun |
-| `base_scoreboard.svh` | Beklenenle geleni karşılaştırır, projede sadece `predict()` yazılır |
-| `base_packet_subscriber.svh` | Sabit paketin içeriğini, periyodunu ve süresini kontrol eder, projede sadece `setup()` yazılır |
-| `packet_watchdog.svh` | Hiç gelmeyen paketi yakalar |
-| `dv_adapter.svh` | VIP’nin transaction’ını ortak tipe çevirir |
-| `dv_counter.svh` | Her requirement’ın kaç kez kontrol edildiğini log’a yazar. “Geçti” kararı bu sayıya ve UVM özetine bakar |
+| Dosya | Ne yapar | Gerekli mi |
+| --- | --- | --- |
+| `dv_counter.svh` | Her requirement’ın kaç kez kontrol edildiğini log’a yazar. “Geçti” kararı bu sayıya ve UVM özetine bakar | Evet. Mevcut subscriber ve scoreboard’larda karşılaştırma başına 1 satır |
+| `dv_test_api.svh` | Testin çağırdığı hazır task’lar: `bus_write`, `check_reg`, `check_irq`, `wait_checks` | Evet. AI testi sadece bunlarla yazar |
+| `generated_base_test.template.svh` | Wrapper: o task’ları senin VIP’ne bağlayan tek yer | Evet. Proje başına bir kez sen doldurursun |
+| `packet_watchdog.svh` | Hiç gelmeyen paketi yakalar. Paket gelmezse `write()` çağrılmaz, subscriber hata veremez | Paket gönderen arayüzlerde, birkaç satır |
+| `base_packet_subscriber.svh` | Sabit paketin içeriğini, periyodunu ve süresini kontrol eder, projede sadece `setup()` yazılır | Hayır. Yeni subscriber yazarken kolaylık |
+| `base_scoreboard.svh` | Beklenenle geleni karşılaştırır, projede sadece `predict()` yazılır | Hayır. Yeni scoreboard yazarken kolaylık |
+| `dv_adapter.svh` | VIP’nin transaction’ını ortak tipe çevirir | Sadece bu son iki hazır sınıfı kullanırsan |
+
+Çalışan bir subscriber’a gereken satırları `/adapt-subscriber <dosya> <REQ...>` ekler. Örneği mevcut subscriber bölümünde.
 
 ## Dil: kanıt İngilizce, ekran Türkçe
 
