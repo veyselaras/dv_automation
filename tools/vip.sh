@@ -172,12 +172,13 @@ if [ -s "$g/hit" ]; then
     /\.\.\.\.|\. \. \. / { next }                                                    # table of contents
     /^# / { done(); title = substr($0, 3, 70) }
     /^ *([0-9]+(\.[0-9]+)+|Chapter [0-9]+|Appendix [A-Z])\.? +[A-Z]/ { title = $0; gsub(/[ \t]+/, " ", title); sub(/^ /, "", title); title = substr(title, 1, 70) }
-    /[^ ]/ { lines++ } /[A-Za-z_)][ .,]+[0-9]+(, *[0-9]+)*$/ { numbers++ }
+    /[^ ]/ { lines++ } /[^ ].*[ .,][0-9]+$/ { numbers++ }
     { c = found(tolower($0)); if (!c) next; hits += c; for (k = 1; k <= n; k++) if (got[k]) seen[k] = 1
       if (index(title, substr($0, 3, 40))) c += 0.5
       if (c > best) { best = c; line = $0; gsub(/[ \t]+/, " ", line); at = FNR } }
     END { done() }' | sort -t"$(printf '\t')" -k1,1nr -k2,2 -k3,3n | awk -F'\t' '!($7 in s) && ++c[$2] <= 5 { s[$7] = 1; print }' | head -12 |
     awk -F'\t' '{ printf "%s:%s  page %s%s, %s:%s\n", $2, $3, $4, ($5 == "" ? "" : ", \"" $5 "\""), $6, " " $7 }'
+elif [ -z "$(ls "$T/doc")" ]; then echo "  no document was indexed, tell the user"
 else echo "  nothing found"; fi
 
 echo; echo "# Names defined in the sources (more about a class: tools/vip.sh class <name>)"
