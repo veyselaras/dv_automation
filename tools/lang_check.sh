@@ -23,7 +23,7 @@ while IFS= read -r f; do
   n_files=$((n_files + 1))
   as_utf8 "$f" | REQ="$tmp/req" awk '
     BEGIN { while ((getline l < ENVIRON["REQ"]) > 0) req[l] = 1 }
-    { l = $0; sub(/\r$/, "", l); sub(/^[ \t]*(> ?)?[ \t]*(\[RS row [^]]*\] )?/, "", l); sub(/[ \t]*$/, "", l); if (l in req) print ""; else print }' |
+    { l = $0; sub(/\r$/, "", l); sub(/^[ \t]*(> ?)?[ \t]*(\[RS row [^]]*\] )?/, "", l); sub(/[ \t]*$/, "", l); if (l in req || l ~ /^library: .[a-z0-9_]+\/[0-9]+ /) print ""; else print }' |
   turkish > "$tmp/hits" || continue
   bad_files=$((bad_files + 1)); n=$(wc -l < "$tmp/hits"); bad_lines=$((bad_lines + n))
   say '%s: %s line(s)' "$f" "$n"

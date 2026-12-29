@@ -30,6 +30,7 @@ csv_add log/rejected.csv 'date;tc;req;code;explanation;model;skill;count;from' \
   "$(now)" "$tc" "$(req_ids "$y" | tr '\n' ' ')" "$code $name" "$text" "$(info author)" "$(info skill)" "$nth" "$state"
 [ -n "${4:-}" ] && csv_add log/time.csv 'date;tc;step;seconds' "$(now)" "$tc" review "$(( $4 * 60 ))"
 
+if [ -n "$LIBRARY" ]; then tools/library.sh lesson "$tc" "$code $name" "$text"; tools/library.sh forget "$tc"; fi
 entry="$code $name: $text"
 earlier=$(yaml_get "$y" reject_note | one_line); earlier=${earlier#WRITE BY HAND | }
 [ -n "$earlier" ] && entry="$entry | earlier: $earlier"

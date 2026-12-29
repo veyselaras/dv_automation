@@ -54,6 +54,13 @@ for s in "$d"/seed_*.log; do
   as_utf8 "$s" | turkish > "$tmp/tr" && warn "$(basename "$s"): $(wc -l < "$tmp/tr") line(s) are not in English, the first is line $(head -1 "$tmp/tr" | cut -d: -f1). List them with: tools/lang_check.sh $s"
 done
 yaml_filled "$y" reject_note && warn "Earlier reject note: $(yaml_get "$y" reject_note | one_line)"
+left=$(lib_leftover "$y" "$t"); [ -z "$left" ] || warn "Value(s) of the library template that are not in this test case are still in the code: $left"
+case "$(lib_short "$y")" in NEW*)
+  warn "NEW: nothing like this requirement was seen before (library). The test is an own solution of its author, read it more closely than the others"
+  grep -n -i '// *OWN SOLUTION *:' "$t" | tr -d '\r' | sed -E 's|^([0-9]+):.*OWN SOLUTION *: *|\1 |I' > "$tmp/own"
+  while read -r line text; do warn "Line $line, own solution: ${text:0:200}"; done < "$tmp/own"
+  [ -s "$tmp/own" ] || case "$(info author)" in 'by hand'*) ;; *) warn "The model did not mark its own solution in the code (// OWN SOLUTION:)" ;; esac ;;
+esac
 case "$(info rtl) $(info tb)" in *M*) warn "There are uncommitted changes in the RTL or the testbench (M in the revision), the run cannot be repeated" ;; esac
 n=$(wc -l < "$tmp/warnings")
 
@@ -68,6 +75,7 @@ sections_1_6() {
       OK) in_vp=', the VP lists the requirement there' ;; MISSING*) in_vp=', the VP does not list the requirement there yet' ;; UNKNOWN) in_vp=', not found in the VP' ;; *) in_vp='' ;; esac
     echo "| Test in the VP | $(yaml_get "$y" vp_test | one_line)$in_vp |"
   fi
+  if yaml_filled "$y" library; then echo "| Library of earlier projects | $(lib_short "$y") |"; fi
   echo "| RTL revision | $(info rtl) |"; echo "| Testbench revision | $(info tb) |"; echo "| Simulator | $(info vsim) |"; echo "| Machine | $(info host) |"
   echo "| Test written by | $(info author), skill $(info skill) |"
   echo "| Expected result approved by | $(yaml_get "$y" approved_by), $(yaml_get "$y" approval_date) |"

@@ -10,6 +10,7 @@ UVM verification project under DO-254 (DAL A/B/C). The AI writes, scripts measur
 - `tests/generated/`: generated tests. `tests/examples/`: clean examples
 - `prompt/tasks.svh`: all tasks a test may use. `prompt/constants.svh`: register addresses and bits
 - `vip_text/`: the documents of the VIP as text and a list of the names in its sources, made by `tools/vip.sh index`. Read single places, never a whole file
+- The library (`tools/library.sh`) is outside this project: accepted tests of all projects with their requirements. Scripts bring what is needed into the request, `log/<tc>/template.svh` and `code_drafts/library/`. A template shows a way, it is not a source of values
 - `code_drafts/`: drafts of infrastructure code, a person reviews them and moves them to their place
 - `reviews/`, `log/`: written by scripts, not by hand
 

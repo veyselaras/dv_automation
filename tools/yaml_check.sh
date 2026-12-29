@@ -21,7 +21,7 @@ for y in "$@"; do
   tc_find "$tc" > /dev/null 2>&1 || E 'the same name is in more than one tc folder'
   grep -q "$(printf '\t')" "$y" && E 'there is a tab in the file, YAML uses spaces'
   for a in $FIELDS; do
-    s=$(grep -c -E "^$a:" "$y"); [ "$a$s" = vp_test0 ] && continue      # a file from before the VP was used
+    s=$(grep -c -E "^$a:" "$y"); case "$a$s" in vp_test0|library0) continue ;; esac      # no VP, no library
     [ "$s" = 1 ] || E "field '%s' is there %s times, it must be there once" "$a" "$s"
   done
   for a in $(grep -oE '^[A-Za-z_][A-Za-z0-9_]*:' "$y" | tr -d ':' | sort -u); do
@@ -59,6 +59,8 @@ for y in "$@"; do
     esac
   fi
 
+  case "$(yaml_get "$y" library)" in NEW*) W 'NEW: nothing like this requirement was seen before (library). Read the test case more closely than the others' ;; esac
+  left=$(lib_leftover "$y"); [ -z "$left" ] || W 'value(s) of the library template that are not in this requirement: %s. Do they belong here?' "$left"
   read -r kind name < <(yaml_get "$y" checker | head -1)
   case "$kind" in
     in_test) ;;

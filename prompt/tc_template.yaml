@@ -3,7 +3,7 @@
 #
 # File name : tc_<ID>_<nn>.yaml. <ID>: the requirement ID without "REQ-", in small letters; every character other than
 #             a-z and 0-9 is written as "_". REQ-DEMO-003 -> tc_demo_003_01.yaml, tc_demo_003_02.yaml, ...
-# Format    : UTF-8, no tabs. Every field below exactly once, no other field. A field starts in column 1.
+# Format    : UTF-8, no tabs. Every field below exactly once, no other field (only library is added by a script). A field starts in column 1.
 #             Text with several lines: "|" after the colon, then lines indented with 2 spaces.
 #             A comment is a line of its own that starts with "#", never behind a value.
 # Language  : English. Only req_text stays as it is in the requirement list.
@@ -19,6 +19,8 @@
 #                              Every line rests on words in req_text. The VP is not a source of the expected result
 # checker         model        in_test, or one of: sva <name>, scoreboard <name>, subscriber <name>
 # example         model        name of a test in tests/examples without ".svh"; '' if none fits
+# library         script       is the requirement known from earlier projects: entry and differences, or "NEW ..." if nothing is like it.
+#                              Only there if LIBRARY is set in settings.sh. Written by tools/library.sh, not by a model or by hand
 # open_questions  model        what the text leaves open; '' if there is nothing. No approval while it is filled
 # approved_by     approve.sh   '' in a new file
 # approval_date   approve.sh   '' in a new file

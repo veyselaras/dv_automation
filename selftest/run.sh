@@ -44,6 +44,9 @@ tc tc_y_good draft; refuses "approve: no approval without a yes" 'Not approved' 
 echo y | ./approve.sh tc_y_good > "$G/last" 2>&1; state tc_y_good approved
 tc tc_y_sb draft 'scoreboard timer_sb'; echo y | ./approve.sh tc_y_sb > "$G/last" 2>&1; state tc_y_sb waiting_checker
 does "lock: the checker is locked" tools/lock.sh "scoreboard timer_sb" "review 12" tb/demo_env.svh; state tc_y_sb approved
+tools/lock.sh "subscriber other_sub" "review 13" tb/demo_env.svh > "$G/last"; has checker_locks.csv '"scoreboard timer_sb";"tb/demo_env.svh"' "lock: two checkers in one file are both locked"
+cp tb/demo_env.svh "$G/env"; echo '// changed' >> tb/demo_env.svh; tools/lock.sh "subscriber other_sub" "review 14" tb/demo_env.svh > "$G/last"; has "$G/last" 'the lock of scoreboard timer_sb in it is gone' "lock: after a change the other checker has to be locked again"
+cp "$G/env" tb/demo_env.svh; rm -f checker_locks.csv; tools/lock.sh "scoreboard timer_sb" "review 12" tb/demo_env.svh > /dev/null
 rm -f tc/approved/*.yaml tc/draft/*.yaml
 
 echo "== Nightly run"
@@ -141,6 +144,7 @@ if [ "$TR" = 1 ]; then
   has tr/ozet.txt 'tc_x_trlog: review' "the translated summary is written"
   rm -rf log/tc_x_trlog log/archive/tc_x_trlog* reviews/tc_x_trlog.md tc/*/tc_x_trlog.yaml log/tc_x_trmissing tests/generated/tc_x_tr*.svh      # the Turkish written on purpose
   does "no Turkish text in any file the flow wrote" tools/lang_check.sh tc tests prompt tb reviews log checker_locks.csv .opencode AGENTS.md
+  does "and none in the scripts" tools/lang_check.sh tools approve.sh accept.sh reject.sh nightly.sh check.sh compile.sh packet.sh settings.sh
 else echo "  skipped: tr/ is missing"; fi
 rm -rf tr; rm -f tc/approved/*.yaml; tc tc_z_pass approved; FORCE_UI=1 ./nightly.sh > "$G/last" 2>&1; state tc_z_pass review; has "$G/last" 'finished' "it also runs without the tr folder, with English messages"
 
@@ -202,6 +206,42 @@ tools/install.sh --permissions > "$G/last"; tools/install.sh --permissions > "$G
 cp settings.sh "$G/settings"; ln -s "$H" "$G/vip_link"; sed -i "s|^VIP_DIRS=.*|VIP_DIRS='$G/vip_link'|" settings.sh; tools/install.sh --permissions > "$G/last"
 if [ "$(grep -c -E 'external_directory.*(vip_home|vip_link)/\*.*allow } # VIP_DIRS' .opencode/agents/drafter.md)" = 2 ]; then ok "install --permissions: a folder that is a link gets both paths"; else bad "install --permissions: a folder that is a link gets both paths" "$(grep external .opencode/agents/drafter.md)"; fi
 sed -i "s|^VIP_DIRS=.*|VIP_DIRS='rtl'|" settings.sh; tools/install.sh --permissions > "$G/last" 2>&1; has "$G/last" 'VIP_DIRS must not contain the RTL' "install --permissions: the RTL is not opened as a VIP folder"; hasnt .opencode/agents/drafter.md '# VIP_DIRS' "folders that are no longer set are closed again"; refuses "vip.sh: the RTL is not made searchable" 'must not contain the RTL' tools/vip.sh index; cp "$G/settings" settings.sh
+echo "== Library of earlier projects"
+LIBT="$G/library"
+lib_project() {  # <name> <ID prefix> <frequency> <bit of EN> <more rows>: a project with an I2C interface
+  new_project "$G/$1"; rm -f tc/draft/*.yaml; sed -i -e "s|^LIBRARY=''|LIBRARY='$LIBT'|" -e "s|^PROJECT=''|PROJECT='$1'|" settings.sh
+  printf "ID;Text;DAL\n;2. Registers;\n;CTRL: address 0x0, bit $4 = EN;\n;3. I2C interface;\n$2-01;The I2C master shall generate SCL with a frequency of $3 kHz.;B\n$2-02;When CTRL.EN is 1 and a NACK is received, the I2C master shall generate a STOP condition.;B\n$2-03;The I2C master shall release SDA and SCL during reset.;B\n$5" > i2c.csv
+  tools/split_reqs.sh i2c.csv ID Text > "$G/split"; }
+lib_run() {  # <req...>: draft, approve, night, accept
+  tools/draft.sh "$@" > "$G/draft" 2>&1; for y in tc/draft/*.yaml; do echo y | ./approve.sh "$(basename "$y" .yaml)" > /dev/null 2>&1; done
+  ./nightly.sh > "$G/night" 2>&1; for y in tc/review/*.yaml; do y=$(basename "$y" .yaml); sed -i 's/^- \[ \]/- [x]/' "reviews/$y.md"; ./accept.sh "$y" > "$G/accept" 2>&1; done; }
+lib_project PROJ_A REQ-A 100 0 ''; has "$G/split" 'The library is empty' "an empty library is no problem"
+lib_run REQ-A-01 REQ-A-02 REQ-A-03; has "$G/accept" 'Stored in the library: tc_a_03_01 as i2c/003' "accept: the test is stored in the library"; hasnt tests/generated/tc_a_01_01.svh 'Library' "no remark in the code while there is nothing to compare with"
+lib_project PROJ_B REQ-B 400 0 'REQ-B-04;The LED shall blink with 2 Hz in maintenance mode.;B\n'
+has "$G/split" 'i2c: 4, closest version i2c_1 \(seen in PROJ_A\). Same: 2, other values: 1, similar: 0, new: 1' "split_reqs: the interface and its closest version are recognized"; has req/library.csv '"REQ-B-01";"i2c";"other values";"i2c/001".*"100 -> 400 khz"' "the list says what is different"
+lib_run REQ-B-01; has log/fake_draft.txt 'old -> new: 100 -> 400 khz' "the model sees the accepted test case and the difference"; has "$(ls tc/*/tc_b_01_01.yaml)" "library: 'i2c/001 other values: 100 -> 400 khz \| template PROJ_A__REQ-A-01/tc_a_01_01" "the test case names its template"
+has log/fake_request.txt 'log/tc_b_01_01/template.svh' "the model gets the accepted test as a template"; has log/tc_b_01_01/template.svh 'class tc_a_01_01' "it is the test of the other project"
+sed -e '/^approved_by/s/.*/approved_by: /' -e '/^approval_date/s/.*/approval_date: /' -e "s/^expected: .*/expected: 'SCL has 100 kHz'/" "$(ls tc/*/tc_b_01_01.yaml)" > tc/draft/tc_b_01_09.yaml; tools/yaml_check.sh tc/draft/tc_b_01_09.yaml > "$G/last"; has "$G/last" 'not in this requirement: 100' "yaml_check: a value of the old project that stayed"; rm -f tc/draft/*.yaml
+lib_run REQ-B-04; has "$G/draft" 'REQ-B-04: NEW, not like any requirement seen before' "draft: a requirement that is not like the others is reported"; has "$G/night" 'tc_b_04_01: NEW, nothing like this' "the summary of the night says it, too"
+has tests/generated/tc_b_04_01.svh '^// Library   : NEW, not like any requirement seen before \(closest: ' "a comment in the code says that the requirement is new"; has log/fake_request.txt 'NEW REQUIREMENT' "the model is told to go its own way"
+has reviews/tc_b_04_01.md '^- NEW: nothing like this' "the packet warns about it"; has reviews/tc_b_04_01.md 'Line [0-9]+, own solution: there is no example' "the packet lists the places where the model chose its own way"
+lib_run REQ-B-02 REQ-B-03
+lib_project PROJ_C REQ-C 400 0 'REQ-C-04;The LED shall blink with 2 Hz in maintenance mode.;B\n'; has "$G/split" 'i2c: 4, this is version i2c_2 \(seen in PROJ_B\)' "an interface version that was seen before is recognized"
+lib_run REQ-C-03; has "$G/draft" 'REQ-C-03: the test cases come from the library \(i2c/003, same text\), without the model' "seen twice: the test case comes from the library"; has log/tc_c_03_01/info.txt 'author=library i2c/003 \(test of PROJ_B__REQ-B-03, written by fake/model\)' "and its test, too"
+if [ "$(grep -c -v auditor log/fake_calls.txt)" = 1 ]; then ok "no model was asked for it (only: does it answer)"; else bad "no model was asked for it (only: does it answer)" "$(tr '\n' ' ' < log/fake_calls.txt)"; fi; has tests/generated/tc_c_03_01.svh 'check_reg\("REQ-C-03"' "the test has the Req ID of this project"; hasnt tests/generated/tc_c_03_01.svh 'REQ-B|tc_b_' "and nothing of the other project"
+lib_project PROJ_D REQ-D 400 3 ''; lib_run REQ-D-02; hasnt "$G/draft" 'without the model' "the same text with another register definition goes to the model"; has "$(ls tc/*/tc_d_02_01.yaml)" 'same text, other definitions around it' "and it is said"; has log/fake_draft.txt 'then: CTRL: address 0x0, bit 0 = EN' "the model sees the old definition"
+./reject.sh tc_d_02_01 R4 "the enable bit was not written" > "$G/last" 2>&1; has "$G/last" 'Taken out of the library: tc_d_02_01' "reject: the test is no longer a template"; ./nightly.sh > "$G/last" 2>&1; has log/fake_request.txt '^- R4 wrong_stimulus: the enable bit was not written' "the model is told which mistakes were made before"
+lib_project PROJ_OLD REQ-O 50 0 ''; printf 'Test;Requirement;Step\nI2C clock;REQ-O-01;Measure SCL for 100 periods\n' > oldvp.csv; tools/split_vp.sh oldvp.csv Test Requirement > /dev/null; mkdir -p old; echo '// I2C clock: old test' > old/i2c_clk.sv; sed -i "s|^OLD_TESTS=''|OLD_TESTS='old'|" settings.sh; tools/library.sh remember > "$G/last"; has "$G/last" 'Remembered: 3 requirement\(s\), 0 accepted test\(s\), VP text or old test for 1 more' "remember: a project from before this package"
+lib_project PROJ_E REQ-E 50 0 ''; tools/library.sh match REQ-E-01 > "$G/last"; has "$G/last" 'Measure SCL for 100 periods' "its VP text is shown for the same requirement"; has "$G/last" 'old_i2c_clk.sv' "and its old test"
+tools/library.sh show i2c > "$G/last"; has "$G/last" 'i2c/[0-9]+ \(1x, i2c_[0-9]\): 100 -> 50 khz' "show: what is different between the versions"; tools/library.sh rename i2c_2 i2c_fast > /dev/null; tools/library.sh > "$G/last"; has "$G/last" 'i2c_fast +4 +PROJ_B' "rename: a version gets your own name"
+mkdir -p "$G/before/tb"; printf 'Req;Description\nSYS_I2C_1;The I2C master shall generate SCL with a frequency of 400 kHz.\nSYS_I2C_2;The I2C master shall wait 5 us between two transfers.\n' > "$G/before/rs.csv"; printf 'Name;Covers;Steps\nGap test;SYS_I2C_2;Measure the gap between two transfers\n' > "$G/before/vp.csv"; echo '// SYS_I2C_2' > "$G/before/tb/gap.sv"
+OLD_REQ_PATTERN='SYS_[A-Z0-9_]+' tools/library.sh import BEFORE "$G/before/rs.csv" Req Description "$G/before/vp.csv" Name Covers "$G/before/tb" > "$G/last" 2>&1; has "$G/last" 'Remembered: 2 requirement\(s\), 0 accepted test\(s\), VP text or old test for 1 more' "import: an old project without this package, from its RS and VP"
+if ls "$LIBT"/i2c/*/BEFORE__SYS_I2C_2/old_gap.sv > /dev/null 2>&1 && grep -q 'Measure the gap' "$LIBT"/i2c/*/BEFORE__SYS_I2C_2/old_vp.txt && [ ! -e req/SYS_I2C_1.txt ]; then ok "its VP text and old test are kept, this project is not touched"; else bad "its VP text and old test are kept, this project is not touched"; fi
+refuses "import: a wrong column name is reported" "no row with the columns 'Req' and 'Nope'" tools/library.sh import BEFORE2 "$G/before/rs.csv" Req Nope
+v=$(tools/library.sh compare | sed -n 's/.*i2c: .*this is version \([^ ]*\) .*/\1/p'); echo '// a subscriber' > "$G/before/i2c_subscriber.svh"; tools/library.sh keep "$v" "$G/before/i2c_subscriber.svh" > /dev/null; tools/library.sh compare > "$G/last"; has "$G/last" "checkers stored for $v: i2c_subscriber.svh" "keep: the subscriber of a version is named when the version is recognized"
+tools/library.sh code i2c_sub REQ-E-01 > "$G/last"; has "$G/last" "closest to version $v .*code_drafts/library/$v/: i2c_subscriber.svh" "and the model gets it as a template"; has "code_drafts/library/$v/i2c_subscriber.svh" 'a subscriber' "the file is in the project"
+sed -i 's/"share": "disabled"/"share": "auto"/' opencode.json; tools/library.sh match REQ-E-01 > "$G/last"; has "$G/last" '^STOP' "nothing of the library goes to a model outside"; if [ -d "$LIBT/.lock" ]; then bad "the lock of the library is released"; else ok "the lock of the library is released"; fi
+cd "$G/vp" || exit 1
 echo "== Nothing goes to a model outside"
 sed -i 's/"share": "disabled",//' opencode.json; tools/draft.sh --show-tc REQ-DEMO-003 > "$G/last" 2>&1; has "$G/last" '^STOP: sharing' "no text of the RS while sharing is open"; hasnt "$G/last" 'irq' "the text is really not printed"
 sed 's|http://MODEL-SERVER:8000|https://api.example.com|' opencode.example.json > opencode.json; refuses "draft: did not start with a model outside" 'api.example.com.*not a private one' tools/draft.sh REQ-DEMO-002

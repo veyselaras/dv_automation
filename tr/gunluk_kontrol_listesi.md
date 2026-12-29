@@ -21,7 +21,7 @@ Tırnak içindeki açıklama kayda giriyor: İngilizce yaz, script Türkçeyi ka
 ## İnceleme: kafan tazeyken, tek oturumda en fazla 6-8 paket
 
 - [ ] `reviews/<tc>.md`: önce sadece requirement'ı oku, beklenen sonucu kendin söyle, sonra bölüm 2 ile karşılaştır.
-- [ ] En üstteki uyarıların (WARNINGS) her birine cevabın olsun.
+- [ ] En üstteki uyarıların (WARNINGS) her birine cevabın olsun. `NEW` varsa benzer bir ister daha önce görülmedi: o testi en dikkatli sen oku, kodda `// OWN SOLUTION:` satırlarına bak.
 - [ ] Bölüm 3 ve 4: koşul gerçekten kuruluyor mu, check doğru anda mı?
 - [ ] Listeyi işaretle, notunu İngilizce yaz, `./accept.sh <tc> <dakika>` ya da `./reject.sh <tc> <kod> "<açıklama>" <dakika>`.
 
@@ -31,12 +31,13 @@ Paketteki 4 maddenin Türkçesi: beklenen sonuç requirement'tan geliyor · uyar
 
 - [ ] Önce VP'de olmayanlar: `tools/draft.sh --not-in-vp`. Sonra kalanlar: `tools/draft.sh --limit 10` ya da tek tek `/tc <REQ>`.
 - [ ] Her taslak için `/tc-audit <tc>`. `VP DIFFERENCE` yazan soruda RS'e bak: RS haklıysa VP'yi düzelt, sonra `open_questions` alanını boşalt.
+- [ ] `req/library.csv` (kütüphane açıksa): hangi ister tanıdık, hangisi `NEW`, tanıdıkların farkı ne.
 - [ ] Açık soruları gönder, cevaplananları `./approve.sh <tc>` ile onayla.
 - [ ] `waiting_checker` boş değilse checker'ı yaz, dene, kilitle.
 
 ## Akşam, çıkmadan
 
-- [ ] `svn update`, `svn status`, kabul edilenleri commit et (komutlar `tr/kurulum.md` bölüm 5'te).
+- [ ] `svn update`, `svn status`, kabul edilenleri commit et (komutlar `tr/kurulum.md` bölüm 6'da).
 - [ ] `tmux new -s night`, içinde `./nightly.sh --dry-run`. `PROVA TAMAM` gördüysen `./nightly.sh`, sonra Ctrl-b d.
 - [ ] VM'de ve VM'in koştuğu bilgisayarda uyku kapalı.
 

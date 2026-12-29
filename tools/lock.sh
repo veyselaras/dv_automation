@@ -30,7 +30,12 @@ for f in "$@"; do
   [ -z "$text" ] || { printf '%s\n' "$text"; die 'a locked file is evidence and must be in English: %s. If a word is a name in the design, add it to LANG_ALLOW in settings.sh' "$f"; }
 done
 for f in "$@"; do
-  if [ -f "$LOCKS" ]; then grep -v -F "\"$f\"" "$LOCKS" > "$LOCKS.new"; mv "$LOCKS.new" "$LOCKS"; fi
+  if [ -f "$LOCKS" ]; then      # another checker in the same file keeps its lock if the file has not changed since then
+    N="$name" F="$f" D="$(sha "$f")" S="\"$CSV_SEP\"" awk '{ n = split($0, a, ENVIRON["S"]); sub(/^[^"]*"/, "", a[1]) }
+      n < 3 || a[2] != ENVIRON["F"] || (a[1] != ENVIRON["N"] && a[3] == ENVIRON["D"]) { print; next } a[1] != ENVIRON["N"] { print a[1] > "/dev/stderr" }' "$LOCKS" > "$LOCKS.new" 2> "$LOCKS.gone"
+    while IFS= read -r o; do say 'NOTE: %s has changed, so the lock of %s in it is gone. Lock it again, too' "$f" "$o"; done < "$LOCKS.gone"
+    mv "$LOCKS.new" "$LOCKS"; rm -f "$LOCKS.gone"
+  fi
   csv_add "$LOCKS" "$HEADER" "$name" "$f" "$(sha "$f")" "$(now)" "$(person)" "$evidence"
   say 'locked: %s (%s)' "$f" "$name"
 done

@@ -17,6 +17,7 @@ set_text() {  # <yaml>
   if [ -s "$t" ]; then rs_quoted "$1" new >> "$t"; yaml_set_block "$1" req_text "$t"; fi
   rm -f "$t"
 }
+model_there() { oc_ready analyst || { [ "$SCREEN_ERR" = 1 ] && L_REASON=$L_REASON_UI; die '%s' "$L_REASON"; }; ready=1; }
 valid() { printf '%s' "$1" | grep -q -x -E "$REQ_PATTERN" || die "invalid Req ID: '%s'" "$1"; [ -f "req/$1.txt" ] || die '%s does not exist. First run: %s' "req/$1.txt" 'tools/split_reqs.sh'; }
 show_req() {  # <req id>
   local related
@@ -24,14 +25,6 @@ show_req() {  # <req id>
   if [ -s "req/$1.extra" ]; then echo "Extra information:"; sed 's/^/  /' "req/$1.extra"; fi
   related=$(rs_related "$1"); [ -z "$related" ] || { echo "Other rows of the RS that may belong to it (interface and register definitions, neighbors):"; printf '%s\n' "$related" | sed 's/^/  /'; }
 }
-show_vp() {  # <VP test> [<req id>]: text of the test. If it is long, only the rows of the requirement and the 2 rows after each
-  local f; f=$(vp_file "$1")
-  if [ -z "${2:-}" ] || [ "$(wc -c < "$f")" -le 12000 ]; then head -c 30000 "$f"; return; fi
-  R="$2" F="$f" awk 'function put() { if (block != "" && (n < 3 || left > 0)) printf "%s", block; left--; block = "" }
-    /^--- VP row / { put(); n++ } { block = block $0 "\n"; if (n && index($0, ENVIRON["R"])) left = 3 }
-    END { put(); print "(shortened, the whole text is in " ENVIRON["F"] ")" }' "$f" | head -c 20000
-}
-
 vp_page() {  # <file of a VP test>: its text, the text of its requirements in the RS, and the files of the existing tests with this name
   local t r code; t=$(sed -n '1s/^VP test: //p' "$1"); show_vp "$t"
   echo; echo "=== Text of these requirements in the RS"
@@ -62,6 +55,7 @@ case "${1:-}" in
     old=$(ls tc/*/"$(prefix "$r")"_*.yaml 2>/dev/null); [ -n "$old" ] && printf 'These exist already (do not overwrite them, continue with the next number):\n%s\n' "$old"
     echo "Locked checkers: $(csv_read checker_locks.csv 2>/dev/null | cut -f1 | sort -u | grep -v -x common | sed 's/.*/`&`/' | tr '\n' ' ')"
     echo "Example tests: $(cd tests/examples 2>/dev/null && ls ./*.svh 2>/dev/null | sed 's|^\./||; s|\.svh$||' | tr '\n' ' ')"
+    [ -z "$LIBRARY" ] || { echo; tools/library.sh match "$r"; }
     exit 0 ;;
   --show-vp)
     vp_there || die 'no VP was read yet: %s' 'tools/split_vp.sh <vp.csv>'
@@ -112,12 +106,11 @@ if [ $# -gt 0 ]; then selected="$*"; else
     ls tc/*/"$(prefix "$r")"_*.yaml > /dev/null 2>&1 || selected="$selected $r"
   done
 fi
-mkdir -p log/draft
-oc_ready analyst || { [ "$SCREEN_ERR" = 1 ] && L_REASON=$L_REASON_UI; die '%s' "$L_REASON"; }
-i=0
+mkdir -p log/draft; i=0; ready=0
 for r in $selected; do
   i=$((i + 1)); [ "$i" -le "$limit" ] || { say 'limit reached (%s), run it again for the rest' "$limit"; break; }
   if [ "$REVIEW" = 1 ]; then
+    [ "$ready" = 1 ] || model_there
     oc_ask analyst "$AI_TIMEOUT" "$(expand_command .opencode/commands/req-review.md "$r")" "log/draft/$r.review.txt" "log/draft/$r.err"
     awk -F'|' -v r="$r" '{ sub(/\r$/, "") } ($1 == "PROBLEM" || $1 == "CLEAN") && $2 == r' "log/draft/$r.review.txt" > "log/draft/$r.lines"
     # Record nothing if there is no valid line: it must not look like "no problem", it is tried again next time
@@ -127,7 +120,13 @@ for r in $selected; do
     done < "log/draft/$r.lines"
     say '%s: %s problem(s)' "$r" "$(grep -c '^PROBLEM' "log/draft/$r.lines")"; continue
   fi
-  o=$(prefix "$r"); manifest 'none' > log/.before_draft
+  o=$(prefix "$r")
+  if [ -n "$LIBRARY" ] && new=$(tools/library.sh apply "$r"); then      # the same requirement was accepted before: no model is needed
+    # shellcheck disable=SC2086
+    { for y in $new; do set_text "$y"; done; tools/library.sh mark $new; say '%s: the test cases come from the library (%s), without the model' "$r" "$(lib_short "$(printf '%s' "$new" | head -1)")"; tools/yaml_check.sh $new; }
+    continue
+  fi
+  [ "$ready" = 1 ] || model_there; manifest 'none' > log/.before_draft
   ask=$(expand_command .opencode/commands/tc.md "$r") || die '%s: the request could not be built' "$r"
   oc_ask analyst "$AI_TIMEOUT" "$ask" "log/draft/$r.txt" "log/draft/$r.err"; rc=$?
   bad=$(changed_outside log/.before_draft 'none'); rm -f log/.before_draft
@@ -135,6 +134,8 @@ for r in $selected; do
   new=$(ls tc/draft/"$o"_*.yaml 2>/dev/null)
   if [ -z "$new" ]; then say '%s: no draft (rc=%s), see %s' "$r" "$rc" "log/draft/$r.txt"; continue; fi
   for y in $new; do set_text "$y"; yaml_set "$y" approved_by ''; yaml_set "$y" approval_date ''; done
+  # shellcheck disable=SC2086
+  if [ -n "$LIBRARY" ]; then tools/library.sh mark $new; known=$(lib_short "$(printf '%s' "$new" | head -1)"); [ -z "$known" ] || say '%s: %s' "$r" "$known"; fi
   # shellcheck disable=SC2086
   tools/yaml_check.sh $new
 done

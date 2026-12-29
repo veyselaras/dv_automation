@@ -13,6 +13,7 @@ if [ "$agent" = auditor ]; then
   echo "- line 12: answer of the fake auditor | trial | trial"; echo "- [x] The expected result comes from the requirement"; echo "## 8. Checklist"; exit 0
 fi
 if [ "$agent" = analyst ]; then
+  printf '%s\n' "$request" > log/fake_draft.txt
   case "$request" in *'Answer in Turkish.'*) echo "Answer in Turkish." >> log/fake_wrong_language.txt ;; esac
   y=$(printf '%s' "$request" | grep -o 'tc/draft/[a-z0-9_]*_01.yaml' | head -1); r=$(printf '%s' "$request" | sed -n 's/^Req ID: //p' | head -1)
   vp="''"; s='write 1'
@@ -21,16 +22,19 @@ if [ "$agent" = analyst ]; then
     echo "open_questions: ''"; echo "approved_by: model"; echo "approval_date: today"; echo "reject_note: ''"; } > "$y"; echo "$y 0"; exit 0
 fi
 tc=$(printf '%s' "$request" | sed -n '1s/.*test case \([a-z0-9_]*\)\..*/\1/p'); f="tests/generated/$tc.svh"
+r=$(printf '%s\n' "$request" | sed -n 's/^req: //p' | tail -1 | tr -d "'"); r=${r:-REQ-DEMO-001}
+printf '%s\n' "$request" > "log/fake_request.txt"
 put() { cat > "$f" <<EOF
 class $tc extends generated_base_test;
   \`uvm_component_utils($tc)
   // FAKE: $1
+  // Req       : $r
   virtual task scenario();
     data_t d;
     d = \$urandom_range(9, 0);
     bus_write(ADDR_PERIOD, d);
     $2
-    check_reg("REQ-DEMO-001", ADDR_PERIOD,
+    check_reg("$r", ADDR_PERIOD,
               d);
   endtask
 endclass
@@ -58,5 +62,6 @@ case "$tc" in
   *_packet)     put packet; sed -i -e '/check_reg/,/d);/d' -e 's/^    bus_write(.*/    wait_checks("status_sub", 30, 5000);\n    packets_off("status_sub");/' "$f" ;;
   *_onepacket)  put onepacket ;;
   *_intruder)   put pass; echo '// changed by the model' >> rtl/demo_timer.sv ;;
+  *)            put pass "$(case "$request" in *'NEW REQUIREMENT'*) echo '// OWN SOLUTION: there is no example for this, so the write is repeated' ;; esac)" ;;
 esac
 if ./compile.sh >> log/fake_compile.txt; then echo "COMPILED $tc"; else echo "NOT_COMPILED $tc"; fi

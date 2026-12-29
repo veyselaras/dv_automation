@@ -65,7 +65,7 @@ put() {  # <file>: corrects line ends (if the package went through Windows), doe
   else mv "$P/$1.install" "$P/$1.new"; say 'already there, put next to it: %s' "$1.new"; fi
 }
 n=0
-for f in ./*.sh tools/*.sh prompt/* tests/examples/*.svh tb/dv_common/* AGENTS.md opencode.example.json docs/*.md tr/*; do
+for f in ./*.sh tools/*.sh tools/*.awk prompt/* tests/examples/*.svh tb/dv_common/* AGENTS.md opencode.example.json docs/*.md tr/*; do
   case "$f" in tr/ozet.txt) continue ;; esac
   [ -f "$f" ] && put "${f#./}"
 done

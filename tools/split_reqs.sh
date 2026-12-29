@@ -89,5 +89,6 @@ fi
 [ "$work" = 0 ] || say 'To rework the affected ones: %s' './reject.sh <tc> R10 "requirement changed"'
 n=$(cat req/*.txt 2>/dev/null | turkish | wc -l)
 [ "$n" = 0 ] || say 'NOTE: %s line(s) of the requirement texts are not in English. They are copied as they are into test cases and review packets.' "$n"
+[ -z "$LIBRARY" ] || tools/library.sh compare
 if vp_there; then tools/split_vp.sh --compare; else say 'Next: %s' 'tools/split_vp.sh <vp.csv>'; fi
 exit 0

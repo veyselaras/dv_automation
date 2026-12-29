@@ -5,6 +5,10 @@ agent: drafter
 Write the draft of the scoreboard `$1`: `code_drafts/$1.svh`
 Requirements it covers: $2
 
+!`tools/library.sh code $ARGUMENTS`
+
+If there is a checker of another project above, read it first: the same class structure, other values. If it says NEW for a requirement, say so in your report and mark the part you had to find yourself with `// OWN SOLUTION: <what and why>`.
+
 1. Read `req/<ID>.txt` for each requirement, then `tb/dv_common/base_scoreboard.svh` and `prompt/constants.svh`.
 2. Before you write code make the table:
    Req ID | when which access arrives | what changes in the model | which access and value is expected | value after reset

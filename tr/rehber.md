@@ -2,7 +2,7 @@
 
 29 Aralık 2026
 
-Paket uydurma bir projede, elle yazılmış model cevaplarıyla baştan sona çalıştı; DeepSeek’in kendisiyle denenmedi. Senin projene bağlanması için şirket içinde 14 iş var. İç bilgi isteyen her işin promptu pakette OpenCode komutu olarak hazır, metinleri bu dosyanın ikinci yarısında.
+Paket uydurma bir projede, elle yazılmış model cevaplarıyla baştan sona çalıştı; DeepSeek’in kendisiyle denenmedi. Senin projene bağlanması için şirket içinde 15 iş var. İç bilgi isteyen her işin promptu pakette OpenCode komutu olarak hazır, metinleri bu dosyanın ikinci yarısında.
 
 ## Ne ne yapar
 
@@ -34,6 +34,7 @@ Test case’in durumu, içinde durduğu `tc/` klasörüdür: `ls tc/review` ince
 | `tools/lang_check.sh` | Testbench’te, log’da ve kayıtlarda kalan Türkçeyi bulur |
 | `tools/fail_digest.sh` | Kalan testin hatasını, log’unu ve kodunu tek çıktıda toplar, `/analyze-fail` bunu kullanır |
 | `tools/vip.sh` | VIP dokümanlarını ve kaynaklarını AI’ın arayabileceği hale getirir, aramayı da yapar |
+| `tools/library.sh` | Projeler arası hafıza: kabul ettiğin testleri isterleriyle saklar, yeni isteri oradakilerle karşılaştırır |
 | `tools/scan_vip.sh` | VIP sınıflarını, zaman fonksiyonlarını ve zaman birimini listeler |
 | `tools/scan_old.sh` | Eski testlerin envanterini çıkarır |
 | `tools/trace.sh` | VP’ye eklenecek satırları (`vp/update.csv`) ve bütün matrisi çıkarır: requirement, VP, test case, test, sonuç (`log/trace.csv`) |
@@ -62,6 +63,7 @@ Model projeni ve VIP’ni kendiliğinden bilmez. Her komut, o işe gereken bilgi
 | Test nasıl yazılır | `tests/examples/` altındaki temiz örnekler ve `uvm-test` skill’i |
 | Projede VIP nasıl kullanılıyor | Komuta verdiğin çalışan dosyalar: env, sequence, subscriber |
 | VIP’nin kendisi | `VIP_DIRS` klasörlerindeki doküman, kaynak ve örnekler. `drafter` ve `auditor` işine göre kendisi arar |
+| Daha önce benzeri yapıldı mı | Kütüphane. Karşılaştırmayı script yapar, kabul edilmiş testi şablon olarak ekler |
 | RTL | Göremez. Beklenen değer RS’ten çıkmalı |
 
 VIP’yi bir kez gösterirsin:
@@ -75,6 +77,25 @@ Sonrasında merak ettiğini `/vip <soru>` ile sorarsın. `/write-wrapper`, `/wri
 Modelden her ismin yanına dosya ve satırı ya da sayfayı yazması, bulamadığını `NOT FOUND` diye listelemesi isteniyor. Yanında kaynak olmayan isme güvenme.
 
 HTML için bir şey kurman gerekmez, PDF için `pdftotext` gerekir (paketin adı `poppler-utils`). Taranmış PDF ve içeriği tarayıcıda JavaScript ile yüklenen HTML okunamaz, script adını yazar. `vip_text/` firma dokümanının kopyasıdır: SVN’e koyma, dışarı çıkarma.
+
+### Tekrar eden arayüzler: kütüphane
+
+Model iki oturum arasında hiçbir şey hatırlamaz. Hafıza bu yüzden bütün projelerinin gördüğü ortak bir klasör: kabul ettiğin her test, isteriyle birlikte oraya yazılır. Yeni projenin RS’i okununca script her isteri oradakilerle kelime kelime karşılaştırır ve arayüzün hangi versiyon olduğunu söyler, ör. `bu i2c_3 versiyonu`.
+
+| Yeni ister | Ne olur |
+| --- | --- |
+| Aynı metin | En az 2 başka yerde kabul edildiyse ve çevresindeki tanımlar da aynıysa test case ve test modele sorulmadan gelir. Değilse model onları şablon alır |
+| Değerleri farklı | Model kabul edilmiş testi şablon alır, farkları liste halinde görür (`100 -> 400 khz`). Eski projeden kalan değer uyarı verir |
+| Benzer | Aynısı. Anlamı ters çevirebilecek kelimeler (`input`, `before`, `not`) ayrıca işaretlenir |
+| NEW | Benzeri yok, model kendi yolunu dener. Koda `// Library   : NEW, not like any requirement seen before` yazılır, modelin kendi seçtiği yerlerde `// OWN SOLUTION:` satırı olur. İnceleme paketi ve sabah özeti de uyarır |
+
+Onayın, koşu ve inceleme dördünde de aynı kalır. Kurulumu bir kez:
+
+1. `settings.sh` içinde `LIBRARY` satırına ortak klasörü, `PROJECT` satırına projenin adını yaz.
+2. Eski projeleri tanıt, RS ve VP’nin CSV’si yeter: `tools/library.sh import PROJE_A rs.csv "<ID sütunu>" "<metin sütunu>" vp.csv "<test sütunu>" "<requirement sütunu>"`. I2C’nin 4-5 versiyonu böylece ilk günden bilinir.
+3. `tools/library.sh show i2c` versiyonların farkını gösterir. `rename i2c_2 i2c_smbus` kendi adını verir, `keep i2c_smbus <subscriber dosyası>` o versiyonun subscriber’ını saklar, `/write-subscriber` onu şablon alır.
+
+Kütüphanede birkaç projenin ister metni ve testi yan yana durur. Verisi karışmaması gereken projelere ayrı klasör ver. Kayıtlarda testin geldiği projenin adı geçer: `PROJECT` satırına başka projenin kaydında görünebilecek bir ad yaz.
 
 ### Testbench ortak katmanı
 
@@ -119,15 +140,16 @@ Script’lerin, testbench ortak katmanının ve AI’ın dosyaya yazdığı her 
 | 3 | Projeye kur | `bash tools/install.sh <proje klasörü>` | Yanına konan `.new` dosyalarına baktın |
 | 4 | RS ve VP’yi okut, farklara bak | `/csv-columns rs.csv vp.csv`, sonra verdiği satır ve komutlar | `vp/gaps.csv` satırlarına baktın |
 | 5 | Ayarları bul, VIP’yi göster | `/find-settings`, sonra `settings.sh`, `tools/install.sh --permissions` ve `tools/vip.sh index` | `[VERIFY]` satırlarının hepsi kontrol edildi, `tools/vip.sh find <kelime>` sayfa buluyor |
-| 6 | Register haritasını çıkar | `/reg-map <register dokümanı>` | Register sayısı dokümanla aynı, dosya `prompt/constants.svh` oldu |
-| 7 | Eski testleri tara | `/scan-old <klasör>` | Örnek adayları ve eksik task listesi çıktı |
-| 8 | Testbench’teki Türkçe mesajları çevir | `tools/lang_check.sh tb` | “Türkçe metin yok” yazdı |
-| 9 | QVIP wrapper’ını yaz | `/write-wrapper <çalışan eski dosyalar>` | Yaz-oku denemesi dalgada doğru, `lock.sh common` yapıldı |
-| 10 | Adapter, subscriber ve scoreboard’u yaz | `/write-adapter`, `/adapt-subscriber` ya da `/write-subscriber`, `/write-predict` | Eski bir testte karşılaştırma sayısı 0’dan büyük, kilitlendi |
-| 11 | Örnek testleri hazırla | `/make-example <eski test> <Req ID>` | `tests/examples` altında farklı türde 3-5 temiz test var |
-| 12 | Prova yap | `./nightly.sh --dry-run` | `PROVA TAMAM` yazdı |
-| 13 | Test case’leri (YAML) çıkar | “RS ve VP’den YAML’a” bölümü | Pilot için 3 onaylı test case var |
-| 14 | Pilot, gündüz | `./nightly.sh tc_a tc_b tc_c` | Eski elle yazılmış testle sonuç aynı ya da farkın sebebi belli |
+| 6 | Eski projeleri kütüphaneye al | `LIBRARY` ve `PROJECT` satırları, sonra eski proje başına bir `tools/library.sh import` | `tools/library.sh` I2C’nin bütün versiyonlarını listeliyor |
+| 7 | Register haritasını çıkar | `/reg-map <register dokümanı>` | Register sayısı dokümanla aynı, dosya `prompt/constants.svh` oldu |
+| 8 | Eski testleri tara | `/scan-old <klasör>` | Örnek adayları ve eksik task listesi çıktı |
+| 9 | Testbench’teki Türkçe mesajları çevir | `tools/lang_check.sh tb` | “Türkçe metin yok” yazdı |
+| 10 | QVIP wrapper’ını yaz | `/write-wrapper <çalışan eski dosyalar>` | Yaz-oku denemesi dalgada doğru, `lock.sh common` yapıldı |
+| 11 | Adapter, subscriber ve scoreboard’u yaz | `/write-adapter`, `/adapt-subscriber` ya da `/write-subscriber`, `/write-predict` | Eski bir testte karşılaştırma sayısı 0’dan büyük, kilitlendi |
+| 12 | Örnek testleri hazırla | `/make-example <eski test> <Req ID>` | `tests/examples` altında farklı türde 3-5 temiz test var |
+| 13 | Prova yap | `./nightly.sh --dry-run` | `PROVA TAMAM` yazdı |
+| 14 | Test case’leri (YAML) çıkar | “RS ve VP’den YAML’a” bölümü | Pilot için 3 onaylı test case var |
+| 15 | Pilot, gündüz | `./nightly.sh tc_a tc_b tc_c` | Eski elle yazılmış testle sonuç aynı ya da farkın sebebi belli |
 
 Pilot temizse geceye 10 test bırak (`NIGHT_LIMIT` zaten 10).
 
@@ -508,6 +530,10 @@ Draft the test cases for the requirement below.
   - It leaves out a condition or a limit of the requirement: write a test case for it anyway.
   - The requirement is not in the VP: derive the test cases from the RS alone, just as completely.
   - An expected result that is only in the VP and has no words in the RS is not used. Write it as a question: `ONLY IN THE VP: ...`
+- Library (only if there is a part "Library: known from earlier projects?" above): what was accepted for the same or a similar requirement in another project.
+  - KNOWN: use the accepted test cases as the template and change what follows from the differences. A value of the old project that is not in this RS must not stay.
+  - NEW: there is no template. Work it out your own way, and do not copy a pattern that does not fit.
+  - It is no source of the expected result either: every line in `expected` rests on words of this RS.
 
 # Steps
 First read `prompt/example_tc.yaml`: this is what a good test case looks like.
@@ -540,7 +566,7 @@ approved_by: ''
 approval_date: ''
 reject_note: ''
 ```
-If there is no question write `open_questions: ''`.
+If there is no question write `open_questions: ''`. A script adds the field `library`, do not write it.
 
 # The vp_test field
 - The requirement is listed under a test in the VP: the name of that test, exactly as it is written above.
@@ -777,6 +803,10 @@ Answer in Turkish.
 Examine the file `$1`. Requirements it covers: $2
 Do not change this file, write your proposal with the same name below `code_drafts/`.
 
+!`tools/library.sh code $ARGUMENTS`
+
+If there is a checker of another project above, compare it with this one: the gaps in part 2 are probably closed there. If it says NEW for a requirement, say so in your report and mark the part you had to find yourself with `// OWN SOLUTION: <what and why>`.
+
 Read first: `$1`, `req/<ID>.txt` for each requirement, `tb/dv_common/packet_watchdog.svh`, `tb/dv_common/dv_counter.svh`.
 
 # 1. What it checks today
@@ -817,6 +847,10 @@ Answer in Turkish.
 Write the draft of the subscriber `$1`: `code_drafts/$1.svh`
 Requirements it covers: $2
 
+!`tools/library.sh code $ARGUMENTS`
+
+If there is a checker of another project above, read it first: the same class structure, other values. If it says NEW for a requirement, say so in your report and mark the part you had to find yourself with `// OWN SOLUTION: <what and why>`.
+
 1. Read `req/<ID>.txt` for each requirement, then `tb/dv_common/base_packet_subscriber.svh`.
 2. Before you write code make the table, with the words it rests on in every cell:
    Req ID | constant content, in order | field that changes (counter, checksum, time) | period min and max | longest time from start-up to the first packet | duration of the packet min and max | what opens the interface (reset, an enable bit)
@@ -846,6 +880,10 @@ Answer in Turkish.
 Write the draft of the scoreboard `$1`: `code_drafts/$1.svh`
 Requirements it covers: $2
 
+!`tools/library.sh code $ARGUMENTS`
+
+If there is a checker of another project above, read it first: the same class structure, other values. If it says NEW for a requirement, say so in your report and mark the part you had to find yourself with `// OWN SOLUTION: <what and why>`.
+
 1. Read `req/<ID>.txt` for each requirement, then `tb/dv_common/base_scoreboard.svh` and `prompt/constants.svh`.
 2. Before you write code make the table:
    Req ID | when which access arrives | what changes in the model | which access and value is expected | value after reset
@@ -871,6 +909,10 @@ Answer in Turkish.
 Write the draft of the assertion module `$1`: `code_drafts/$1.sv`
 
 !`tools/draft.sh --show $2`
+
+!`tools/library.sh code $ARGUMENTS`
+
+If there is a checker of another project above, read it first: the same class structure, other values. If it says NEW for a requirement, say so in your report and mark the part you had to find yourself with `// OWN SOLUTION: <what and why>`.
 
 1. Take the sentence about time apart: which clock, the trigger, the moment the time starts, shortest time, longest time, does it hold during reset, what happens if it is triggered again while the trigger lasts.
 2. If a part is not in the text do NOT write code, list it as a question and stop.

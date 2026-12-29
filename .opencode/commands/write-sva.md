@@ -6,6 +6,10 @@ Write the draft of the assertion module `$1`: `code_drafts/$1.sv`
 
 !`tools/draft.sh --show $2`
 
+!`tools/library.sh code $ARGUMENTS`
+
+If there is a checker of another project above, read it first: the same class structure, other values. If it says NEW for a requirement, say so in your report and mark the part you had to find yourself with `// OWN SOLUTION: <what and why>`.
+
 1. Take the sentence about time apart: which clock, the trigger, the moment the time starts, shortest time, longest time, does it hold during reset, what happens if it is triggered again while the trigger lasts.
 2. If a part is not in the text do NOT write code, list it as a question and stop.
 3. Find the signals you need in the interface files below `tb/` (`file:line`). If you do not find them write `NOT FOUND:`.

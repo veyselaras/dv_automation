@@ -5,6 +5,10 @@ agent: drafter
 Write the draft of the subscriber `$1`: `code_drafts/$1.svh`
 Requirements it covers: $2
 
+!`tools/library.sh code $ARGUMENTS`
+
+If there is a checker of another project above, read it first: the same class structure, other values. If it says NEW for a requirement, say so in your report and mark the part you had to find yourself with `// OWN SOLUTION: <what and why>`.
+
 1. Read `req/<ID>.txt` for each requirement, then `tb/dv_common/base_packet_subscriber.svh`.
 2. Before you write code make the table, with the words it rests on in every cell:
    Req ID | constant content, in order | field that changes (counter, checksum, time) | period min and max | longest time from start-up to the first packet | duration of the packet min and max | what opens the interface (reset, an enable bit)

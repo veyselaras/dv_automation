@@ -13,6 +13,10 @@ Draft the test cases for the requirement below.
   - It leaves out a condition or a limit of the requirement: write a test case for it anyway.
   - The requirement is not in the VP: derive the test cases from the RS alone, just as completely.
   - An expected result that is only in the VP and has no words in the RS is not used. Write it as a question: `ONLY IN THE VP: ...`
+- Library (only if there is a part "Library: known from earlier projects?" above): what was accepted for the same or a similar requirement in another project.
+  - KNOWN: use the accepted test cases as the template and change what follows from the differences. A value of the old project that is not in this RS must not stay.
+  - NEW: there is no template. Work it out your own way, and do not copy a pattern that does not fit.
+  - It is no source of the expected result either: every line in `expected` rests on words of this RS.
 
 # Steps
 First read `prompt/example_tc.yaml`: this is what a good test case looks like.
@@ -45,7 +49,7 @@ approved_by: ''
 approval_date: ''
 reject_note: ''
 ```
-If there is no question write `open_questions: ''`.
+If there is no question write `open_questions: ''`. A script adds the field `library`, do not write it.
 
 # The vp_test field
 - The requirement is listed under a test in the VP: the name of that test, exactly as it is written above.

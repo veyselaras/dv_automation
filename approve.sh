@@ -6,6 +6,7 @@
 tc=$(tc_name "$1"); d=$(tc_find "$tc") || exit 1
 [ "$d" = draft ] || die "%s is not in draft, it is in '%s'" "$tc" "$d"
 y=tc/draft/$tc.yaml
+[ -z "$LIBRARY" ] || tools/library.sh mark "$y"
 tools/yaml_check.sh "$y" || die 'correct these first: %s' "$y"
 if yaml_filled "$y" open_questions; then
   say 'OPEN QUESTION:'; yaml_get "$y" open_questions | sed 's/^/  /'
@@ -16,6 +17,7 @@ show() { printf '\n'; say "$1"; yaml_get "$y" "$2" | sed 's/^/  | /'; }
 echo "===== $tc ($(yaml_get "$y" req))"
 show 'REQUIREMENT' req_text; show 'EXPECTED RESULT' expected; show 'STIMULUS' stimulus; show 'CHECKER' checker
 if yaml_filled "$y" vp_test; then show 'TEST IN THE VP' vp_test; fi
+if yaml_filled "$y" library; then show 'KNOWN FROM EARLIER PROJECTS' library; fi
 if yaml_filled "$y" reject_note; then show 'EARLIER REJECT NOTE' reject_note; fi
 printf '\n'; say 'Does the expected result come from this requirement, and is it complete? [y/n]'
 read -r answer

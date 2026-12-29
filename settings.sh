@@ -26,6 +26,14 @@ VIP_DIRS=''             # [VERIFY] folders of the VIPs: documents (PDF, HTML), s
                         # tools/vip.sh index makes them searchable for the model
 VIP_ONLY=''             # if VIP_DIRS is a large installation: only files with one of these words in their path, e.g. 'axi4 uart common'
 
+# --- Library of interfaces: what was tested once is remembered for the next project -----------------
+LIBRARY=''              # [VERIFY] a folder that all your projects can reach, e.g. '/shared/dv_library'. Accepted tests are stored there with their
+                        # requirement and used again when a requirement like it comes. Empty: every project starts from zero
+PROJECT=''              # name of this project in the library. Empty: the name of the project folder
+INTERFACES=''           # only if tools/library.sh compare puts requirements under a wrong name: 'health=status,telemetry' (name=word,word)
+LIBRARY_SIMILAR=60      # %: a requirement that has less in common with every text in the library is NEW
+LIBRARY_APPLY=2         # from this many accepted places on, a requirement with the same text gets its test without the model. 0: never
+
 GUARD_EXCLUDE=''        # if the build itself writes files below rtl/ or tb/: a grep pattern, e.g. 'tb/gen/[^ ]*'
 
 # --- Language ---------------------------------------------------------------

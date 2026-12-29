@@ -1,6 +1,6 @@
 # Kurulum ve kullanım (Türkçe)
 
-Bu klasör (`tr/`) sadece senin için: ekran mesajlarının Türkçesi, rehber, günlük liste, sabah özeti (`ozet.txt`). Kanıt sayılan hiçbir dosya buna bağlı değildir. SVN'e koymak zorunda değilsin (bölüm 5).
+Bu klasör (`tr/`) sadece senin için: ekran mesajlarının Türkçesi, rehber, günlük liste, sabah özeti (`ozet.txt`). Kanıt sayılan hiçbir dosya buna bağlı değildir. SVN'e koymak zorunda değilsin (bölüm 6).
 
 ## 1. Kurulum (VM'de)
 
@@ -39,7 +39,28 @@ Model VIP'yi bilmez. Dokümanların, kaynakların ve örneklerin yerini bir kez 
 
 HTML için bir şey kurman gerekmez, PDF için `pdftotext` gerekir (paketin adı `poppler-utils`). Taranmış PDF ve içeriği tarayıcıda JavaScript ile yüklenen HTML okunamaz, script adını söyler. `vip_text/` firma dokümanının kopyasıdır: SVN'e ve dışarı koyma.
 
-## 4. Hangi dosya ne yapar
+## 4. Kütüphane: tekrar eden arayüzler
+
+Model iki oturum arasında hiçbir şey hatırlamaz. Hafıza, bütün projelerinin gördüğü ortak bir klasör; karşılaştırmayı script yapar.
+
+1. `settings.sh` içinde `LIBRARY`: ortak klasör (ör. `/ortak/dv_library`), `PROJECT`: bu projenin adı. Boş bırakırsan her proje sıfırdan başlar.
+2. Eski projeleri bir kez tanıt, böylece versiyonlar ilk günden bilinir. RS ve VP'nin CSV'si yeter, paketi oraya kurman gerekmez:
+   `tools/library.sh import PROJE_A eski/rs.csv "<ID sütunu>" "<metin sütunu>" eski/vp.csv "<test sütunu>" "<requirement sütunu>" eski/tb/tests`
+   VP ve test klasörü isteğe bağlı. Orada ID'lerin biçimi farklıysa başına `OLD_REQ_PATTERN='...'` yaz.
+3. `tools/library.sh` hangi arayüzün kaç versiyonu olduğunu, `tools/library.sh show i2c` aralarındaki farkı gösterir. `rename i2c_2 i2c_smbus` ile kendi adını ver, `keep i2c_smbus eski/tb/i2c_subscriber.svh` ile o versiyonun subscriber'ını da sakla: `/write-subscriber` onu şablon alır.
+
+Sonrası kendiliğinden olur: `accept.sh` kabul ettiğin her testi isteriyle birlikte saklar, `split_reqs.sh` yeni RS'i okuyunca hangi versiyon olduğunu ve farkları yazar.
+
+| Yeni ister | Ne olur |
+| --- | --- |
+| Aynı metin | En az 2 başka yerde kabul edildiyse ve çevresindeki tanımlar da aynıysa test case ve test modele sorulmadan kütüphaneden gelir (sayı: `LIBRARY_APPLY`). Değilse model onları şablon alır |
+| Değerleri farklı | Model kabul edilmiş testi şablon alır, farkları liste halinde görür. Eski projeden kalan değer uyarı verir |
+| Benzer | Aynısı, anlamı ters çevirebilecek kelimeler de işaretlenir |
+| `NEW` | Benzeri yok, model kendi yolunu dener. Koda `// Library   : NEW, not like any requirement seen before` yazılır, modelin kendi seçtiği yerlerde `// OWN SOLUTION: ...` olur. Taslakta, inceleme paketinde ve sabah özetinde de görürsün |
+
+Onay, derleme, koşu ve inceleme dördünde de aynıdır. Kütüphanede birden çok projenin ister metni ve testi yan yana durur: verisi karışmaması gereken projelere ayrı klasör ver. Kayıtlarda testin geldiği projenin adı geçer: `PROJECT` satırına başka projenin kaydında görünebilecek bir ad yaz. Klasörü yedekle, dışarı koyma.
+
+## 5. Hangi dosya ne yapar
 
 | Dosya | Ne yapar |
 | --- | --- |
@@ -55,6 +76,7 @@ HTML için bir şey kurman gerekmez, PDF için `pdftotext` gerekir (paketin adı
 | `tools/trace.sh`, `weekly.sh` | Trace matrisi, VP'ye eklenecek satırlar (`vp/update.csv`), haftalık ölçüm |
 | `tools/lang_check.sh [klasör]` | Kanıtta, testbench'te ya da log'da kalan Türkçeyi satırıyla gösterir. Argümansız: hepsi |
 | `tools/vip.sh` | VIP dokümanlarını ve kaynaklarını aranabilir yapar: `index`, `find <kelime>`, `class <sınıf>`. Aynı aramayı elle sen de yapabilirsin |
+| `tools/library.sh` | Projeler arası hafıza (bölüm 4): argümansız içindekiler, `show`, `compare` (`req/library.csv`), `import`, `remember`, `keep`, `rename` |
 | `tools/scan_vip.sh` | VIP klasöründen transaction sınıflarını, zaman fonksiyonlarını ve zaman birimini çıkarır. Sadece okur |
 | `tb/dv_common/base_packet_subscriber.svh` | Sabit paket: içerik, periyot, ilk paket, paket süresi. Projede sadece `setup()` yazılır |
 | `tb/dv_common/packet_watchdog.svh` | Hiç gelmeyen paketi yakalar, mevcut subscriber'a da eklenir |
@@ -65,7 +87,7 @@ HTML için bir şey kurman gerekmez, PDF için `pdftotext` gerekir (paketin adı
 | `prompt/convert_template.sh` | Düzeni farklı CSV'yi çeviren script'in şablonu, `/csv-script` bunu kullanır |
 | `prompt/example_tc.yaml`, `docs/sample_review_packet.md` | Örnek test case ve doldurulmuş inceleme paketi |
 
-## 5. SVN
+## 6. SVN
 
 ```bash
 svn propset svn:ignore -F - . <<< $'build\ncode_drafts\nopencode.json\nvip_text\ntr'   # tr'yi depoya koyacaksan \ntr kısmını çıkar
@@ -84,7 +106,7 @@ Commit mesajları da kayıttır, İngilizce yaz.
 Resmi koşunun kanıtı `official/` altına yazılır, kendi arşiv kuralına göre sakla.
 Gece koşusu için ayrı bir çalışma kopyası kullan: `nightly.sh` test listesini ve derleme klasörünü değiştirir, gündüz işinle çakışır.
 
-## 6. Deneme projesi
+## 7. Deneme projesi
 
 `example_project/` uydurma bir zamanlayıcıdır. Gerçek projeden önce akışı bununla dene:
 
@@ -105,15 +127,16 @@ tools/lock.sh "scoreboard timer_sb" "trial" tb/demo_env.svh
 tools/lock.sh "subscriber status_sub" "trial" tb/demo_env.svh
 ```
 
-## 7. Ne denendi, ne denenmedi
+## 8. Ne denendi, ne denenmedi
 
 | Denendi | Denenmedi |
 | --- | --- |
-| Script'ler: sahte log ve sahte modelle 183 kontrol (bash 5.2; gawk, mawk, busybox awk) | Senin Makefile'ın, Questa 2020.1 ve 2025, gerçek Questa log'u |
+| Script'ler: sahte log ve sahte modelle 226 kontrol (bash 5.2; gawk, mawk, busybox awk) | Senin Makefile'ın, Questa 2020.1 ve 2025, gerçek Questa log'u |
 | CSV okuma: 144 uydurma dosya Python'un okuyucusuyla karşılaştırıldı; 68 farklı ID yazımı (aralık, kısaltma, yazım hatası); 3000 requirement ve 6000 VP satırı | Senin RS ve VP dosyaların |
 | SV dosyaları ve örnek testler: UVM 2020 ile gerçek simülasyon (Verilator), UVM 1.1d ve 1.2 ile hatasız derleme (slang) | QVIP bağlantısı, eski bash (4.2-4.4) |
 | Paket subscriber'ı: 29 durum (geç, erken, bozuk, eksik, fazla, hiç gelmeyen, reset ortasında, yanlış zaman birimi...) | Uzun periyotlu gerçek trafik |
 | `vip.sh`: UVM 1.2'nin HTML referansına 25 soru (24'ünde doğru sayfa ilk üçte), 3 PDF kılavuz (140 sayfa), uydurma bir kılavuzun 9 farklı HTML düzeni (kayıp cümle yok, 108 aramanın hepsinde doğru sayfa ilk sırada), Doxygen ve Javadoc sınıf referansları | QVIP'nin gerçek dokümanları |
+| Kütüphane: geliştirirken kullanmadığım 37 uydurma isterin 34'ünü doğru sınıfa koydu (kalan 3'ü benzerdi, yeni dedi); tek işareti, değeri ya da kelimesi farklı 25 çiftin hiçbirine yanlışlıkla aynı demedi; 500 ister, 2000 metne karşı 4-26 saniye. Üç proje art arda gerçek simülasyonla: üçüncünün testleri modele sorulmadan kütüphaneden geldi ve geçti | Senin projelerinin gerçek isterleri |
 | `scan_vip.sh`: UVM kütüphanesinin 328 sınıfı üzerinde gerçek bir ayrıştırıcıyla (slang) karşılaştırma | Gerçek VIP klasörü, şifreli dosyalar |
 | Agent izinleri ve komutlar: gerçek OpenCode 2.6.7, sahte model sunucusu | DeepSeek'in bu promptlara vereceği cevabın kalitesi |
 | Dil denetimi: 425 bin satır açık kaynak SystemVerilog'da yanlış alarm yok | Senin projendeki register ve sinyal isimleri (Türkçe olan varsa `settings.sh` içinde `LANG_ALLOW`) |

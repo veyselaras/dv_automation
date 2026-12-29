@@ -18,7 +18,22 @@ A test counts as passed only if the UVM summary is in the log without errors, th
 
 The model knows neither the project nor its VIP. `tools/vip.sh` makes the documents, sources and examples of the VIP searchable: the model looks up what its task needs, reads only that page and writes the source next to it (project code first, then the installed VIP, then the document). What it does not find is listed as `NOT FOUND`.
 
-RS, VP, test cases and VIP documents stay inside: before any text goes to a model, the scripts check in `opencode.json` that only a model on a private address is allowed and that sharing is off. Otherwise they stop.
+### Interfaces that come back
+
+The same interfaces, often in a few versions, are used in many projects, with requirements that are almost the same. A model remembers nothing between two sessions, so the memory is a folder that all projects can reach (`LIBRARY` in `settings.sh`), and scripts compare the texts, word by word. `./accept.sh` stores each accepted test with its requirement. When the RS of the next project is read, each requirement gets one of four results:
+
+| Result | What happens |
+| --- | --- |
+| same text | Accepted in at least 2 other places, and the definitions around it are the same: test case and test come from the library, without the model. Otherwise the model gets them as a template |
+| other values | The model gets the accepted test case and test as a template, with the list of differences (`100 -> 400 khz`). A value of the old project that stays is reported |
+| similar | The same, with the words that can turn the meaning around |
+| NEW | There is no template and the model goes its own way. The test says `// Library   : NEW, not like any requirement seen before`, the model marks what it chose itself with `// OWN SOLUTION: ...`, and the draft, the review packet and the summary of the night report it |
+
+Approval, compile, simulation, review and acceptance are the same for all four: nothing is taken over as evidence from another project. `tools/library.sh` also recognizes the version of an interface (`this is version i2c_3`), shows what is different between the versions, and gives the reasons of earlier rejects to the model. `import` reads the RS and VP of an old project, `keep` stores the subscriber of a version.
+
+The library holds requirement texts and tests of several projects. Projects whose data must not be mixed need different folders. The records of a project name the project a template came from (`PROJECT` in `settings.sh`).
+
+RS, VP, test cases, the library and VIP documents stay inside: before any text goes to a model, the scripts check in `opencode.json` that only a model on a private address is allowed and that sharing is off. Otherwise they stop.
 
 ## Files
 
@@ -35,6 +50,7 @@ RS, VP, test cases and VIP documents stay inside: before any text goes to a mode
 | `tools/trace.sh`, `weekly.sh` | Trace matrix, rows to add to the VP, weekly figures |
 | `tools/lang_check.sh` | Finds text that is not in English in evidence and testbench |
 | `tools/vip.sh` | `index`: documents below `VIP_DIRS` (HTML, PDF, text) as text with their pages, names in the sources. `find <words>`: pages, definitions, lines of the examples; HTML comes before PDF if both have it. `class <name>`: its fields and functions |
+| `tools/library.sh`, `library.awk` | Memory for all projects: without an argument what is in it, `show <interface>` the versions and their differences, `compare` this RS with it (`req/library.csv`), `import` / `remember` old projects, `keep` the checker files of a version, `rename` |
 | `tools/scan_vip.sh`, `scan_old.sh`, `fail_digest.sh` | Read-only: classes of a VIP folder, inventory of old tests, digest of a failure |
 | `tb/dv_common/` | Common layer: test tasks, scoreboard and packet subscriber base classes, check counters |
 | `.opencode/` | 4 agents with their permissions, 21 commands (prompts), 1 skill |
@@ -51,6 +67,7 @@ bash tools/install.sh /path/project  # does not overwrite an existing file (puts
 cd /path/project && vi settings.sh   # the lines marked [VERIFY]
 tools/install.sh --permissions       # closes the RTL folders to the agents, opens the folders of the VIP for reading
 tools/vip.sh index                   # once, if VIP_DIRS is set: makes the VIP documents searchable (PDF needs pdftotext)
+tools/library.sh import <project> <rs.csv> <ID column> <text column>    # if LIBRARY is set: once for each old project
 ```
 
 `vip_text/` holds the text of the vendor documents: keep it inside and do not commit it.
@@ -61,10 +78,11 @@ OpenCode V2 is needed: V1 ignores the permission files, the scripts do not start
 
 | Tried | Not tried |
 | --- | --- |
-| Scripts: 183 checks with a fake log and a fake model (bash 5.2; gawk, mawk, busybox awk) | Questa, a real Questa log, the Makefile of a real project, bash 4.2 to 4.4 |
+| Scripts: 226 checks with a fake log and a fake model (bash 5.2; gawk, mawk, busybox awk) | Questa, a real Questa log, the Makefile of a real project, bash 4.2 to 4.4 |
 | Common layer and example tests: simulated with UVM 2020 (Verilator), compiled without errors with UVM 1.1d and 1.2 (slang) | Connection to a commercial VIP |
 | Packet subscriber: 29 cases (late, early, corrupted, missing, extra, never sent, reset in the middle, wrong time unit...) | Real traffic with long periods |
 | `vip.sh`: 25 questions to the HTML reference of UVM 1.2 (right page among the first three 24 times), 3 PDF manuals (140 pages), a made-up manual in 9 HTML layouts (no sentence lost, right page first in 108 of 108 searches), class references of Doxygen and Javadoc | Documents of a commercial VIP |
+| Library: recognizes 34 of 37 made-up requirements that were not used to build it (the other 3 are known ones that it calls new), 25 pairs that differ in one sign, value or word are never called the same, 500 requirements against 2,000 texts in 4 to 26 s. Three projects one after the other with real simulation: the tests of the third came from the library, without a model | Real requirements of several projects |
 | `scan_vip.sh`: compared with a real parser on the 328 classes of the UVM library | A real VIP folder, encrypted files |
 | Reading of lists: 144 generated files compared with a reference parser, 68 kinds of requirement cells (ranges, short forms, typing mistakes), 3000 requirements with 6000 VP rows | A real RS and VP |
 | Permissions of the agents and the commands: OpenCode 2.6.7 with a fake model server | Quality of the answers of the real model |

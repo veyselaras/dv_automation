@@ -5,6 +5,10 @@ agent: drafter
 Examine the file `$1`. Requirements it covers: $2
 Do not change this file, write your proposal with the same name below `code_drafts/`.
 
+!`tools/library.sh code $ARGUMENTS`
+
+If there is a checker of another project above, compare it with this one: the gaps in part 2 are probably closed there. If it says NEW for a requirement, say so in your report and mark the part you had to find yourself with `// OWN SOLUTION: <what and why>`.
+
 Read first: `$1`, `req/<ID>.txt` for each requirement, `tb/dv_common/packet_watchdog.svh`, `tb/dv_common/dv_counter.svh`.
 
 # 1. What it checks today

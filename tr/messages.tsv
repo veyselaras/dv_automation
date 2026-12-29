@@ -166,6 +166,35 @@ VIP folders open for reading: %s	Okumaya açılan VIP klasörleri: %s
 WARNING: %s does not exist	UYARI: %s yok
 WARNING: VIP_DIRS must not contain the RTL: %s	UYARI: VIP_DIRS içinde RTL olamaz: %s
 Note: pdftotext is missing (package poppler-utils). The PDF documents of the VIP cannot be read without it	Not: pdftotext yok (paket adı poppler-utils). O olmadan VIP'nin PDF dokümanları okunamaz
+NOTE: %s has changed, so the lock of %s in it is gone. Lock it again, too	NOT: %s değişmiş, içindeki %s kilidi düştü. Onu da yeniden kilitle
+Stored for %s: %s	%s için saklandı: %s
+    checkers stored for %s: %s	    %s için saklanan checker'lar: %s
+there is no version '%s'. The names: %s	'%s' diye bir versiyon yok. İsimler: %s
+LIBRARY is empty in settings.sh. Write a folder there that all your projects can reach	settings.sh içinde LIBRARY boş. Bütün projelerinin erişebildiği bir klasör yaz
+%s cannot be written	%s yazılamıyor
+the library is locked by another run: %s	kütüphaneyi şu an başka bir çalışma kullanıyor: %s
+The library is empty: %s. accept.sh fills it; for a finished project: %s	Kütüphane boş: %s. accept.sh doldurur; bitmiş bir proje için: %s
+%s: %s requirement text(s), %s with an accepted test	%s: %s requirement metni, %s tanesinin kabul edilmiş testi var
+there is no interface '%s' in the library. The names: %s	kütüphanede '%s' arayüzü yok. Olanlar: %s
+there is no interface '%s' in this project. The names: %s	bu projede '%s' arayüzü yok. Olanlar: %s
+there is no version '%s'	'%s' versiyonu yok
+%s is now %s	%s artık %s
+Compared with the library: %s requirement(s)	Kütüphaneyle karşılaştırıldı: %s requirement
+  %s: %s, this interface was not seen before (same: %s, other values: %s, similar: %s, new: %s)	  %s: %s, bu arayüz daha önce görülmedi (aynı: %s, değeri farklı: %s, benzer: %s, yeni: %s)
+  %s: %s, this is version %s (seen in %s). Same: %s, other values: %s, similar: %s, new: %s	  %s: %s, bu %s versiyonu (%s içinde görüldü). Aynı: %s, değeri farklı: %s, benzer: %s, yeni: %s
+  %s: %s, closest version %s (seen in %s). Same: %s, other values: %s, similar: %s, new: %s	  %s: %s, en yakın versiyon %s (%s içinde görüldü). Aynı: %s, değeri farklı: %s, benzer: %s, yeni: %s
+NEW, not like any requirement seen before: %s	YENİ, daha önce görülenlerin hiçbirine benzemiyor: %s
+Stored in the library: %s as %s (seen in %s project(s), accepted tests in %s place(s))	Kütüphaneye eklendi: %s, kaydı %s (%s projede görüldü, %s yerde kabul edilmiş testi var)
+Taken out of the library: %s	Kütüphaneden çıkarıldı: %s
+Remembered: %s requirement(s), %s accepted test(s), VP text or old test for %s more	Hafızaya alındı: %s requirement, %s kabul edilmiş test, %s tanesi için VP metni ya da eski test
+%s: the test cases come from the library (%s), without the model	%s: test case'ler kütüphaneden geldi (%s), modele sorulmadı
+%s: %s	%s: %s
+  %s: the test of the library does not fit into this project, the model writes it	  %s: kütüphanedeki test bu projeye uymadı, testi model yazacak
+  %s: NEW, nothing like this requirement was seen before. Read this test more closely	  %s: YENİ, buna benzer bir requirement daha önce görülmedi. Bu testi daha dikkatli oku
+NEW: nothing like this requirement was seen before (library). Read the test case more closely than the others	YENİ: buna benzer bir requirement daha önce görülmedi (kütüphane). Bu test case'i diğerlerinden daha dikkatli oku
+value(s) of the library template that are not in this requirement: %s. Do they belong here?	kütüphanedeki şablondan kalan ama bu requirement'ta olmayan değer: %s. Buraya ait mi?
+KNOWN FROM EARLIER PROJECTS	ÖNCEKİ PROJELERDEN BİLİNEN
+WARNING: %s was not stored in the library. Try it again: %s	UYARI: %s kütüphaneye eklenemedi. Yeniden dene: %s
 %s is missing. Copy opencode.example.json to it and write the address of the model server inside the company	%s yok. opencode.example.json dosyasını bu adla kopyala ve içerideki model sunucusunun adresini yaz
 models on the internet are not closed in %s. Add the "policies" lines of opencode.example.json	%s içinde internetteki modeller kapalı değil. opencode.example.json'daki "policies" satırlarını ekle
 sharing of sessions is not closed in %s. Add this line: "share": "disabled"	%s içinde oturum paylaşımı kapalı değil. Şu satırı ekle: "share": "disabled"

@@ -59,6 +59,7 @@ if [ -n "$STOP_AT" ]; then stop_time=$(date -d "$STOP_AT" +%s) || exit 1; [ "$st
 request() {  # <tc> <yaml>
   printf 'Write the UVM test for test case %s.\n\nThe only file you write: tests/generated/%s.svh\nClass name: %s\nLanguage of the file: English, comments and messages included.\n' "$1" "$1" "$1"
   yaml_filled "$2" example && printf 'Example to follow: tests/examples/%s.svh\n' "$(yaml_get "$2" example | head -1 | sed 's/\.svh$//')"
+  [ -z "$LIBRARY" ] || tools/library.sh template "$1"
   yaml_filled "$2" reject_note && printf '\nTHIS TEST WAS REJECTED BEFORE. Reason: %s\nDo not repeat the same mistake.\n' "$(yaml_get "$2" reject_note)"
   printf '\nTest case:\n---\n'; grep -v -E '^(#|approved_by:|approval_date:|reject_note:)' "$2" | tr -d '\r'
 }
@@ -83,9 +84,19 @@ ai_write() {  # 0 file ready, 10 MISSING, 20 model error, 30 unauthorized write
   return 20
 }
 
+from_library() {  # <tc>: 0 if the accepted test of the same requirement in another project fits here. No model is asked
+  local tc=$1 test="tests/generated/$1.svh" d="log/$1" who
+  [ -n "$LIBRARY" ] || return 1
+  [ -f "$test" ] && mv "$test" "$d/previous_test.svh"
+  who=$(tools/library.sh write "$tc") || return 1
+  tools/library.sh stamp "$tc"; write_list "$tc"
+  if ./check.sh "$test" > "$d/library_check.txt" && ./compile.sh > "$d/library_compile.txt"; then AUTHOR=$who; return 0; fi
+  mv "$test" "$d/library_test.svh"; note '  %s: the test of the library does not fit into this project, the model writes it' "$tc"; return 1
+}
+
 # ------------------------------------------------- One test case ------------
 process() {
-  local tc=$1 state yaml test d req seed passed=0 total=0 reason='' reason_ui='' failing='' start t0
+  local tc=$1 state yaml test d req seed rc is_new=0 passed=0 total=0 reason='' reason_ui='' failing='' start t0
   state=$(tc_find "$tc") || return 0
   yaml="tc/$state/$tc.yaml"; test="tests/generated/$tc.svh"; d="log/$tc"
   if [ "$RERUN" = 1 ]; then
@@ -108,8 +119,9 @@ process() {
   if [ "$RERUN" = 0 ]; then
     n_new=$((n_new + 1))
     AUTHOR="${MODEL:-$(sed -n 's/^[ \t]*"model":[ \t]*"\([^"]*\)".*/\1/p' opencode.json 2>/dev/null | head -1)}"
-    ai_write "$tc" "$yaml"
-    case $? in
+    if from_library "$tc"; then rc=0; else ai_write "$tc" "$yaml"; rc=$?; fi
+    [ "$rc" != 0 ] || [ -z "$LIBRARY" ] || tools/library.sh stamp "$tc"
+    case $rc in
       0) MODEL_ERRORS=0 ;;
       10) tc_move "$tc" missing; MODEL_ERRORS=0; reason_ui=$(head -1 "$d/missing.txt" | sed 's/^[^A-Za-z]*//' | cut -c1-160); reason=$reason_ui
           printf '%s\n' "$reason" | turkish > /dev/null && reason="see $d/missing.txt"      # the model did not write in English
@@ -150,6 +162,7 @@ process() {
     fi
   done
   csv_add log/time.csv 'date;tc;step;seconds' "$(now)" "$tc" running "$(( $(date +%s) - t0 ))"
+  case "$(lib_short "$yaml")" in NEW*) is_new=1 ;; esac
 
   if [ "$passed" = "$total" ]; then
     tc_move "$tc" review; note '%s: review | %s/%s passed, checks=%s' "$tc" "$passed" "$total" "$L_CHECKS"
@@ -157,6 +170,7 @@ process() {
   else
     tc_move "$tc" fail; note '%s: fail | %s/%s passed, failing seeds:%s | %s' "$tc" "$passed" "$total" "$failing" "$(both "${reason:0:240}" "${reason_ui:0:240}")"
   fi
+  [ "$is_new" = 0 ] || note '  %s: NEW, nothing like this requirement was seen before. Read this test more closely' "$tc"
 }
 
 # --------------------------------------------------------- Main loop --------

@@ -96,7 +96,7 @@ yaml_set_block() {  # <file> <field> <text file>: writes the text word for word 
     END { if (!done) put() }' "$1" > "$tmp" && cat "$tmp" > "$1"
   rm -f "$tmp"
 }
-FIELDS='req req_text vp_test stimulus expected checker example open_questions approved_by approval_date reject_note'
+FIELDS='req req_text vp_test stimulus expected checker example library open_questions approved_by approval_date reject_note'
 one_line() { tr -s ' \t\r\n' ' ' | sed -e 's/^ //' -e 's/ $//'; }
 
 # ---------------------------------------------------------- Test case --------
@@ -255,11 +255,33 @@ for_model() {  # call it before texts of the RS, the VP or a test case are print
   if [ -t 1 ] || [ "${FORCE_UI:-0}" = 1 ] || model_closed; then return; fi
   printf 'STOP: %s\nDo nothing else, only tell the user this reason.\n' "$L_REASON"; exit 1
 }
+lib_short() {  # <yaml>: the library field without words of the requirement, for code and records
+  local f; f=$(yaml_get "$1" library | one_line)
+  case "$f" in ''|NEW*) printf '%s' "$f" ;; *' same text, other definitions'*) printf '%s, same text, other definitions around it' "${f%% *}" ;; *' same text'*) printf '%s, same text' "${f%% *}" ;; *' other values:'*) printf '%s, same text with other values' "${f%% *}" ;;
+    *) printf '%s, similar (%s %%)' "${f%% *}" "$(printf '%s' "$f" | sed -n 's/^[^ ]* similar \([0-9]*\) .*/\1/p')" ;; esac
+}
+lib_leftover() {  # <yaml> [<file>]: values of the library template that are not in this requirement, but still in the test case or the file
+  local f; f=$(yaml_get "$1" library | one_line); case "$f" in *' other values: '*|*' similar '*) ;; *) return 0 ;; esac
+  { yaml_get "$1" req_text; [ -z "${2:-}" ] || { yaml_get "$1" stimulus; yaml_get "$1" expected; }; } > "${TMPDIR:-/tmp}/lib_have.$$"
+  { if [ -n "${2:-}" ]; then strip_comments "$2" all; else yaml_get "$1" stimulus; yaml_get "$1" expected; fi; } | F="$f" HAVE="${TMPDIR:-/tmp}/lib_have.$$" awk '
+    function numbers(x, A) { while (match(x, /0[xX][0-9A-Fa-f_]+|[0-9]+([.,][0-9]+)?/)) { A[tolower(substr(x, RSTART, RLENGTH))] = 1; x = substr(x, RSTART + RLENGTH) } }
+    BEGIN { f = ENVIRON["F"]; sub(/ \| .*/, "", f); sub(/^[^:]*: /, "", f); n = split(f, d, "; "); for (i = 1; i <= n; i++) if (split(d[i], p, " -> ") == 2) { numbers(p[1], old); numbers(p[2], now) }
+      while ((getline l < ENVIRON["HAVE"]) > 0) numbers(l, now); for (x in old) if (x in now || x + 0 <= 1) delete old[x] }
+    { split("", h); numbers($0, h); for (x in h) if (x in old) hit[x] = 1 } END { for (x in hit) print x }' | sort -n | tr '\n' ' ' | sed 's/ $//'
+  rm -f "${TMPDIR:-/tmp}/lib_have.$$"
+}
 vp_there() { [ -s vp/tests.tsv ]; }
 vp_tests() { cut -f1 vp/tests.tsv 2>/dev/null; }
 vp_file()  { N="$1" awk -F'\t' '$1 == ENVIRON["N"] || $2 == ENVIRON["N"] || $2 == ENVIRON["N"] ".txt" { print "vp/" $2; exit }' vp/tests.tsv 2>/dev/null; }   # <VP test>
 vp_of()    { R="$1" awk -F'\t' '$2 == ENVIRON["R"] { print $1 }' vp/map.tsv 2>/dev/null; }      # <req id>: VP tests it is under
 vp_reqs()  { T="$1" awk -F'\t' '$1 == ENVIRON["T"] { print $2 }' vp/map.tsv 2>/dev/null; }      # <VP test>: its requirements
+show_vp() {  # <VP test> [<req id>]: text of the test. If it is long, only the rows of the requirement and the 2 rows after each
+  local f; f=$(vp_file "$1")
+  if [ -z "${2:-}" ] || [ "$(wc -c < "$f")" -le 12000 ]; then head -c 30000 "$f"; return; fi
+  R="$2" F="$f" awk 'function put() { if (block != "" && (n < 3 || left > 0)) printf "%s", block; left--; block = "" }
+    /^--- VP row / { put(); n++ } { block = block $0 "\n"; if (n && index($0, ENVIRON["R"])) left = 3 }
+    END { put(); print "(shortened, the whole text is in " ENVIRON["F"] ")" }' "$f" | head -c 20000
+}
 vp_state() {  # <yaml>: how the test case and the VP fit together: NONE (no VP or no field), NEW, UNKNOWN, OK, or MISSING <requirements the VP does not list there>
   local t r gap=''; t=$(yaml_get "$1" vp_test | one_line)
   if ! vp_there || [ -z "$t" ]; then echo NONE; return; fi

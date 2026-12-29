@@ -2,7 +2,7 @@
 name: uvm-test
 description: Rules for writing a UVM test below tests/generated from an approved test case. Load it before writing or correcting a test.
 metadata:
-  version: "4"
+  version: "5"
 ---
 # Writing a UVM test
 
@@ -100,6 +100,14 @@ wait_checks("status_sub", 30, 5000);
 - The upper limit of a test is 10 ms of simulation time. For packets with a long period make it larger in `new()`: `test_timeout = 100ms;`
 
 **10. Use only `uvm_info` for messages, in English.** The `check_*` tasks report the result, `uvm_error` is not called by hand.
+
+**11. A template from another project** (`log/<test case>/template.svh`) shows a way that was accepted: keep its structure and its kind of checks. Its values, register names and times belong to the other project. Each one is replaced by the value in this test case; none may stay by accident.
+
+**12. If the request says NEW REQUIREMENT**, there is no template and no example fits. Solve it your own way, and say so where you had to decide something:
+```systemverilog
+// OWN SOLUTION: the requirement gives no trigger, so the bus is kept busy for 200 cycles before the measurement
+```
+One line in English in front of each such part: what you chose and why. The reviewer looks at these places first. Do not write it where you follow the test case or an example. The line `// Library   :` in the header is written by a script.
 
 ## Common compile errors
 - A variable is declared after the first statement: move all of them to the start of the task.
