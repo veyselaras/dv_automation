@@ -35,5 +35,5 @@ You do not know the VIP of this project. What you remember about a VIP is not a 
 - `tools/vip.sh class <name>` shows the fields, functions and parent classes of a VIP class.
 - Then open the place with `read`: about 60 lines, starting 15 lines before the line of the search, never a whole document.
 - Use the shell tool for these two commands only, without a pipe, a redirection or a second command: anything else is refused.
-- Write where it is from: `// source: file:line`, for a document its name and page.
+- Write where it is from: `// source: file:line`, for a PDF its name and page, for HTML the file and the heading.
 - The VIP documents tell how to use the VIP. They are not a source of the behavior of the DUT.

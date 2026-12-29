@@ -16,7 +16,7 @@ Documents that were indexed:
 Format of the answer:
 - The answer, at most 10 lines
 - The shortest code that shows it, if the question is about code. Only names you saw, with `// source: file:line` behind them. A value the project must fill in is written as `<...>`
-- Sources: document and page, file:line
+- Sources: for a PDF its name and page, for HTML the file and the heading, for code file:line
 - `NOT FOUND:` what you could not find, and the words you searched for
 
 Do not write a file. Do not answer from memory: names differ between versions of a VIP. If the search finds nothing, say so.

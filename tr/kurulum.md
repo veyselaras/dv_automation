@@ -34,10 +34,10 @@ Model VIP'yi bilmez. Dokümanların, kaynakların ve örneklerin yerini bir kez 
 
 1. `settings.sh` içinde `VIP_DIRS`: klasörler, aralarında boşlukla. Bütün VIP kurulumunu veriyorsan `VIP_ONLY` satırına protokolleri yaz (ör. `axi4 uart common`), yoksa kullanmadığın protokoller de aramaya karışır.
 2. `tools/install.sh --permissions`: model bu klasörleri sormadan okuyabilir. RTL yine kapalıdır, `VIP_DIRS` içine RTL yazarsan script'ler durur.
-3. `tools/vip.sh index`: PDF, HTML ve metin dokümanlarını `vip_text/` altına metin olarak yazar, kaynaklardaki isimleri listeler. VIP sürümü değişince yeniden çalıştır, sadece değişeni işler.
+3. `tools/vip.sh index`: HTML, PDF ve metin dokümanlarını `vip_text/` altına metin olarak yazar, kaynaklardaki isimleri listeler. Bir bilgi hem HTML'de hem PDF'te varsa aramada HTML önce gelir. VIP sürümü değişince yeniden çalıştır, sadece değişeni işler.
 4. OpenCode'da `/vip <soru>`. `/write-wrapper`, `/write-adapter` ve diğer taslak komutları gerektiğinde kendileri arar.
 
-PDF için `pdftotext` gerekir (paketin adı `poppler-utils`). Taranmış PDF okunamaz, script adını söyler. `vip_text/` firma dokümanının kopyasıdır: SVN'e ve dışarı koyma.
+HTML için bir şey kurman gerekmez, PDF için `pdftotext` gerekir (paketin adı `poppler-utils`). Taranmış PDF ve içeriği tarayıcıda JavaScript ile yüklenen HTML okunamaz, script adını söyler. `vip_text/` firma dokümanının kopyasıdır: SVN'e ve dışarı koyma.
 
 ## 4. Hangi dosya ne yapar
 
@@ -109,11 +109,11 @@ tools/lock.sh "subscriber status_sub" "trial" tb/demo_env.svh
 
 | Denendi | Denenmedi |
 | --- | --- |
-| Script'ler: sahte log ve sahte modelle 175 kontrol (bash 5.2; gawk, mawk, busybox awk) | Senin Makefile'ın, Questa 2020.1 ve 2025, gerçek Questa log'u |
+| Script'ler: sahte log ve sahte modelle 183 kontrol (bash 5.2; gawk, mawk, busybox awk) | Senin Makefile'ın, Questa 2020.1 ve 2025, gerçek Questa log'u |
 | CSV okuma: 144 uydurma dosya Python'un okuyucusuyla karşılaştırıldı; 68 farklı ID yazımı (aralık, kısaltma, yazım hatası); 3000 requirement ve 6000 VP satırı | Senin RS ve VP dosyaların |
 | SV dosyaları ve örnek testler: UVM 2020 ile gerçek simülasyon (Verilator), UVM 1.1d ve 1.2 ile hatasız derleme (slang) | QVIP bağlantısı, eski bash (4.2-4.4) |
 | Paket subscriber'ı: 29 durum (geç, erken, bozuk, eksik, fazla, hiç gelmeyen, reset ortasında, yanlış zaman birimi...) | Uzun periyotlu gerçek trafik |
-| `vip.sh`: UVM 1.2'nin HTML ve metin dokümanları, 3 PDF kılavuz (140 sayfa), başlıklı ve dizinli uydurma PDF'ler | QVIP'nin gerçek dokümanları |
+| `vip.sh`: UVM 1.2'nin HTML referansına 25 soru (24'ünde doğru sayfa ilk üçte), 3 PDF kılavuz (140 sayfa), uydurma bir kılavuzun 9 farklı HTML düzeni (kayıp cümle yok, 108 aramanın hepsinde doğru sayfa ilk sırada), Doxygen ve Javadoc sınıf referansları | QVIP'nin gerçek dokümanları |
 | `scan_vip.sh`: UVM kütüphanesinin 328 sınıfı üzerinde gerçek bir ayrıştırıcıyla (slang) karşılaştırma | Gerçek VIP klasörü, şifreli dosyalar |
 | Agent izinleri ve komutlar: gerçek OpenCode 2.6.7, sahte model sunucusu | DeepSeek'in bu promptlara vereceği cevabın kalitesi |
 | Dil denetimi: 425 bin satır açık kaynak SystemVerilog'da yanlış alarm yok | Senin projendeki register ve sinyal isimleri (Türkçe olan varsa `settings.sh` içinde `LANG_ALLOW`) |

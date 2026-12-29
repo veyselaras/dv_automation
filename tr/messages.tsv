@@ -156,6 +156,7 @@ VIP_DIRS is empty in settings.sh. Write the folders of the VIP there: documents,
 VIP_DIRS must not contain the RTL: %s	VIP_DIRS içinde RTL olamaz: %s
 there is no file below %s	%s altında dosya yok
 no text in it (scanned pages, or copying is not allowed): %s	içinden metin çıkmadı (taranmış sayfa ya da kopyalama yasak): %s
+no text in the HTML files, a browser loads it with JavaScript. Use the PDF of this document: %s	HTML dosyalarında metin yok, tarayıcı JavaScript ile yüklüyor. Bu dokümanın PDF'ini kullan: %s
 [%s/%s] %s: %s pages	[%s/%s] %s: %s sayfa
 %s PDF file(s) were not read: pdftotext is missing (package poppler-utils)	%s PDF okunamadı: pdftotext yok (paket adı poppler-utils)
 Documents: %s, not readable: %s. Source files: %s, names in them: %s	Doküman: %s, okunamayan: %s. Kaynak dosya: %s, içindeki isim: %s

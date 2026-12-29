@@ -18,12 +18,19 @@ for d in $VIP_DIRS; do
 done
 
 # ------------------------------------------------------- Text of a file ----
+letters() {  # joined letters, invisible characters inside names, typographic spaces, quotes, dashes and signs: plain ASCII
+  sed -e 's/\xef\xac\x80/ff/g' -e 's/\xef\xac\x81/fi/g' -e 's/\xef\xac\x82/fl/g' -e 's/\xef\xac\x83/ffi/g' -e 's/\xef\xac\x84/ffl/g' \
+      -e 's/\xef\xbb\xbf//g' -e 's/\xc2\xad//g' -e 's/\xe2\x80[\x8b-\x8d]//g' -e 's/\xe2\x81\xa0//g' -e 's/\xc2\xa0/ /g' -e 's/\xe2\x80\xaf/ /g' \
+      -e "s/\xe2\x80[\x98\x99]/'/g" -e 's/\xe2\x80[\x9c\x9d]/"/g' -e 's/\xe2\x80[\x90-\x95]/-/g' -e 's/\xe2\x88\x92/-/g' -e 's/\xe2\x80\xa6/.../g' \
+      -e 's/\xe2\x80\xa2/*/g' -e 's/\xe2\x86\x92/->/g' -e 's/\xe2\x86\x90/<-/g' -e 's/\xe2\x89\xa4/<=/g' -e 's/\xe2\x89\xa5/>=/g' -e 's/\xe2\x89\xa0/!=/g' \
+      -e 's/\xc3\x97/x/g' -e 's/\xc2\xb5/u/g' -e 's/\xce\xbc/u/g' -e 's/\xc2\xb1/+-/g'
+}
 pdf_text() {  # <file.pdf>: text with a line "=== page N" in front of each page
   if command -v pdftotext > /dev/null; then pdftotext -layout -enc UTF-8 "$1" - 2> "$g/err"
   elif command -v mutool > /dev/null; then mutool draw -q -F txt "$1" 2> "$g/err"
   elif command -v gs > /dev/null; then gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=txtwrite -sOutputFile=- "$1" 2> "$g/err"
   else return 3; fi |
-  sed -e 's/\xef\xac\x80/ff/g' -e 's/\xef\xac\x81/fi/g' -e 's/\xef\xac\x82/fl/g' -e 's/\xef\xac\x83/ffi/g' -e 's/\xef\xac\x84/ffl/g' |      # joined letters
+  letters |
   # A line at the top or the bottom that is on every third page or more is the running header or footer: it would match every search.
   # It is the same on each page, or its first or last number runs with the page
   awk 'function first(x, p,   a) { if (!match(x, /[0-9]+/)) return x; a = substr(x, RSTART, RLENGTH); return substr(x, 1, RSTART - 1) "<" (a - p) ">" substr(x, RSTART + RLENGTH) }
@@ -43,30 +50,67 @@ pdf_text() {  # <file.pdf>: text with a line "=== page N" in front of each page
           out = out t[p, i] "\n" }
         if (out ~ /[^ \n]/) printf "=== page %d\n%s", p, out } }'
 }
-stamp() { find -L "$1" -maxdepth 1 -type f -printf '%f %s %T@\n' 2>/dev/null | sort | cksum | tr ' ' '-'; }      # of a file or a folder
-html_text() {  # HTML from stdin. Headings become "# text", <pre> keeps its lines
-  awk 'BEGIN { RS = "<" }
+stamp() { { tr '\n' '\0' | xargs -0 stat -L -c '%n %s %Y'; cksum < tools/vip.sh; } | cksum | tr ' ' '-'; }      # of the files in stdin, and of this script
+html_text() {  # <folder>: the HTML files in $g/html, "=== page <file> (<title>)" in front of each. Headings become "# text", <pre> keeps its lines
+  local f o
+  export HTML_ROOT="$1"
+  if ! tr '\n' '\0' < "$g/html" | xargs -0 iconv -f UTF-8 -t UTF-8 > /dev/null 2>&1; then       # an old encoding: work on converted copies
+    rm -rf "$g/conv"; while IFS= read -r f; do o="$g/conv/${f#"$1"/}"; mkdir -p "${o%/*}"; as_utf8 "$f" > "$o"; done < "$g/html"
+    find "$g/conv" -type f | sort > "$g/html"; HTML_ROOT="$g/conv"
+  fi
+  tr '\n' '\0' < "$g/html" | xargs -0 awk 'BEGIN { RS = "<"
+      split("nbsp= |lt=<|gt=>|quot=\"|apos=\047|lsquo=\047|rsquo=\047|ldquo=\"|rdquo=\"|ndash=-|mdash=-|hellip=...|bull=*|middot=*|rarr=->|larr=<-|le=<=|ge=>=|ne=!=|times=x|micro=u|shy=|zwj=|zwnj=", z, "|")
+      for (i in z) { k = index(z[i], "="); named[substr(z[i], 1, k - 1)] = substr(z[i], k + 1) } root = length(ENVIRON["HTML_ROOT"]) + 2 }
+    function utf(n) { if (n < 32 || n == 160) return " "; if (n == 173 || (n >= 8203 && n <= 8205) || n == 8288 || n == 65279) return ""
+      if (n < 128) return sprintf("%c", n); if (n < 2048) return sprintf("%c%c", 192 + int(n / 64), 128 + n % 64)
+      if (n < 65536) return sprintf("%c%c%c", 224 + int(n / 4096), 128 + int(n / 64) % 64, 128 + n % 64); return "?" }
+    function hex(h,   i, v) { v = 0; h = tolower(h); for (i = 1; i <= length(h); i++) v = v * 16 + index("0123456789abcdef", substr(h, i, 1)) - 1; return v }
+    function decode(x,   out, e, n) { if (x !~ /&/) return x
+      out = ""
+      while (match(x, /&(#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z]+);/)) {
+        e = substr(x, RSTART + 1, RLENGTH - 2); out = out substr(x, 1, RSTART - 1); n = -1
+        if (e ~ /^#[xX]/) n = hex(substr(e, 3)); else if (e ~ /^#/) n = substr(e, 2) + 0
+        if (e == "amp") out = out "&"
+        else if (n >= 0) out = out utf(n)
+        else if (e in named) out = out named[e]
+        else out = out "&" e ";"
+        x = substr(x, RSTART + RLENGTH) }
+      return out x }
+    function put(l) { if (pre) l = "\001" l; if (!marked) { gsub(/[ \t\r\n]+/, " ", title); gsub(/^ | $/, "", title); printf "=== page %s%s\n", name, (title == "" ? "" : " (" substr(title, 1, 80) ")"); marked = 1 } print l }
     function flush(   k) {
-      if (pre) sub(/ +$/, "", s); else gsub(/^ +| +$/, "", s)
-      if (s == "") return
-      if (head) s = "# " s
-      while (length(s) > 160) { k = 160; while (k > 60 && substr(s, k, 1) != " ") k--; if (k <= 60) k = 160; print substr(s, 1, k); s = "  " substr(s, k + 1); if (s == "  ") { s = ""; break } }
-      if (s != "") print s; s = "" }
-    function decode(x) { if (x !~ /&/) return x
-      gsub(/&nbsp;|&#160;/, " ", x); gsub(/&lt;|&#60;/, "<", x); gsub(/&gt;|&#62;/, ">", x); gsub(/&quot;|&#34;|&ldquo;|&rdquo;/, "\"", x); gsub(/&#39;|&apos;|&lsquo;|&rsquo;/, "\047", x); gsub(/&mdash;|&ndash;/, "-", x); gsub(/&amp;|&#38;/, "\\&", x); return x }
-    { if (NR == 1) { tag = ""; text = $0 }
-      else if (comment || substr($0, 1, 3) == "!--") { i = index($0, "-->"); comment = !i; if (!i) next; tag = ""; text = substr($0, i + 3) }
-      else { i = index($0, ">"); if (!i) next; tag = tolower(substr($0, 1, i - 1)); sub(/[ \t\r\n].*/, "", tag); if (tag !~ /^\//) sub(/\/$/, "", tag); text = substr($0, i + 1) }
-      if (skip != "") { if (tag == "/" skip) skip = ""; else next }
-      if (tag == "script" || tag == "style") { skip = tag; next }
-      if (tag ~ /^\/?(p|div|br|tr|li|ul|ol|dl|dt|dd|table|pre|hr|blockquote|section|title|h[1-6])$/) flush()
+      if (pre) sub(/[ \t]+$/, "", s); else gsub(/^ +| +$/, "", s)
+      if (pre && s ~ /^#/) s = " " s                                                # a comment in code is not a heading
+      if (s ~ /^[ \t|]*$/) { s = ""; return }
+      if (head) s = "# " s; if (head == 2) head = 0
+      while (length(s) > 160) { k = 160; while (k > 60 && substr(s, k, 1) != " ") k--; if (k <= 60) k = 160; put(substr(s, 1, k)); s = "  " substr(s, k + 1); if (s == "  ") { s = ""; break } }
+      if (s != "") put(s); s = "" }
+    FNR == 1 { if (NR > 1) flush(); name = substr(FILENAME, root); s = title = skip = ""; marked = comment = head = pre = intitle = 0; tag = attr = ""; text = $0 }
+    FNR > 1 {
+      if (comment || substr($0, 1, 3) == "!--") { i = index($0, "-->"); comment = !i; if (!i) next; tag = attr = ""; text = substr($0, i + 3) }
+      else { i = index($0, ">"); if (!i) next; attr = tag = tolower(substr($0, 1, i - 1)); sub(/[ \t\r\n].*/, "", tag); if (tag !~ /^\//) sub(/\/$/, "", tag); text = substr($0, i + 1) } }
+    { if (skip != "") { if (tag == skip && attr !~ /\/$/) depth++; if (tag == "/" skip && --depth == 0) skip = ""; else next }
+      if (tag ~ /^(script|style|nav|svg|noscript|template|select)$/) { if (attr !~ /\/$/) { skip = tag; depth = 1; next } }
+      if (tag == "title") { intitle = 1; title = title decode(text); next } if (tag == "/title") intitle = 0; if (intitle) { title = title decode(text); next }
+      if (tag ~ /^\/?(p|div|br|tr|li|ul|ol|dl|dt|dd|table|pre|hr|blockquote|section|article|header|footer|main|body|h[1-6])$/) flush()
       if (tag ~ /^h[1-6]$/) head = 1; if (tag ~ /^\/h[1-6]$/) head = 0
+      if (tag ~ /^(p|div)$/ && attr ~ /class="?[a-z_-]*heading[ _-]?[0-9]/) head = 2                       # headings of older manuals: <p class="pHeading1">
       if (tag == "pre") pre = 1; if (tag == "/pre") pre = 0
       if (tag == "td" || tag == "th") { if (s != "" && s !~ /^ *$/) s = s " | " }
       text = decode(text)
-      if (pre) { n = split(text, z, "\n"); for (i = 1; i <= n; i++) { sub(/\r$/, "", z[i]); s = s z[i]; if (i < n) { sub(/[ \t]+$/, "", s); if (s != "") print s; s = "" } } }
+      if (pre) { n = split(text, z, "\n"); for (i = 1; i <= n; i++) { sub(/\r$/, "", z[i]); s = s z[i]; if (i < n) { sub(/[ \t]+$/, "", s); if (s ~ /^#/) s = " " s; if (s != "") put(s); s = "" } } }
       else { gsub(/[ \t\r\n]+/, " ", text); s = s text } }
-    END { flush() }'
+    END { flush() }' | letters |
+  # Lines that are on every third page or more (menus, "Previous", "Returns") would match every search. From their second page on, or
+  # if there is a heading with the same words, they get a blank at the end: find skips such lines. Only a long menu, 12 lines or more
+  # on most of the pages, is taken out
+  awk 'function plain(x) { gsub(/[ \t]+/, " ", x); gsub(/^ | $/, "", x); return x }
+    { sub(/[ \t]+$/, ""); if (/^\001/) { $0 = substr($0, 2); code[NR] = 1 } t[NR] = $0 }
+    /^=== page / { p++; next } /^# / { out[plain(substr($0, 3))] = 1 } { k = plain($0); if (k != "" && on[k] != p) { on[k] = p; seen[k]++ } }
+    END { for (i = 1; i <= NR + 1; i++) { k = plain(t[i]); often = (i <= NR && p >= 8 && t[i] !~ /^=== page /)
+        if (often && !(i in code) && seen[k] * 10 >= p * 6) { run[++m] = i; continue }
+        for (j = 1; j <= m; j++) { x = plain(t[run[j]]); if (!(x in out)) print t[run[j]]; else if (m < 12) print t[run[j]] " "; out[x] = 1 }
+        m = 0; if (i > NR) break
+        print t[i] (often && seen[k] * 3 >= p && k in out ? " " : ""); out[k] = 1 } }'
 }
 
 case "${1:-}" in
@@ -77,8 +121,17 @@ index)
   # shellcheck disable=SC2086
   find -L $VIP_DIRS -type f 2>/dev/null | grep -iE -- "$only" | sort -u > "$g/all"
   [ -s "$g/all" ] || die 'there is no file below %s' "$VIP_DIRS"
-  grep -iE '\.(pdf|txt|md|rst)$' "$g/all" | sed 's/^/1\t/' > "$g/docs"
-  grep -iE '\.html?$' "$g/all" | grep -viE '/(index|search|javascript|styles|images)/[^/]*$' | sed -E 's|/[^/]*$||' | sort -u | sed 's/^/n\t/' >> "$g/docs"      # all HTML files of a folder become one text
+  grep -iE '\.(pdf|txt|md|rst)$' "$g/all" | grep -v '/_sources/' | sed 's/^/1\t/' > "$g/docs"
+  # The HTML files of a folder become one text. A folder with one or two files goes to the folder above that has some, or is put
+  # together with its neighbors: some manuals have a folder for each page. Folders of a search function are left out
+  grep -iE '\.html?$' "$g/all" | grep -viE '/(search|javascript|styles|images|_static)/[^/]*$' | while IFS= read -r f; do d=${f%/*}
+    case "$d" in */index) [ -d "${d%/*}/search" ] || [ -d "${d%/*}/javascript" ] ;; *) false ;; esac || printf '%s\t%s\n' "$d" "$f"; done |
+    awk -F'\t' '{ dir[NR] = $1; file[NR] = $2; if (!($1 in n)) { up = $1; sub(/\/[^\/]*$/, "", up); kids[up]++ } n[$1]++ }
+      function group(d,   u) { if (d in to) return to[d]; if (n[d] > 2) return to[d] = d
+        u = d; while (sub(/\/[^\/]*$/, "", u)) if (u in n) return to[d] = group(u)
+        u = d; sub(/\/[^\/]*$/, "", u); return to[d] = (kids[u] > 1 ? u : d) }
+      END { for (i = 1; i <= NR; i++) print group(dir[i]) "\t" file[i] }' | sort -u > "$g/htmlmap"
+  cut -f1 "$g/htmlmap" | sort -u | sed 's/^/n\t/' >> "$g/docs"
   grep -iE '\.(sv|svh|svi|svp|svhp|v|vh|vp)$' "$g/all" > "$g/src"
   grep -iE '\.(docx?|chm|ps|rtf|odt|pptx?|xlsx?)$' "$g/all" > "$g/other"
   # <text file> <source>, the names stay the same from run to run
@@ -87,16 +140,20 @@ index)
   total=$(wc -l < "$g/plan"); i=0; bad=0; no_pdf=0
   while IFS=$'\t' read -r name kind path; do
     i=$((i + 1)); o="$T/doc/$name"
-    head="Source: $path"$'\n'"Stamp: $(stamp "$path")"
+    if [ "$kind" = n ]; then D="$path" awk -F'\t' '$1 == ENVIRON["D"] { print $2 }' "$g/htmlmap" > "$g/html"; else printf '%s\n' "$path" > "$g/html"; fi
+    head="Source: $path"$'\n'"Stamp: $(stamp < "$g/html")"
     [ -s "$o" ] && [ "$(head -2 "$o")" = "$head" ] && continue
     case "$kind,${path,,}" in
-      n,*) find -L "$path" -maxdepth 1 -type f \( -iname '*.html' -o -iname '*.htm' \) | sort | while IFS= read -r f; do printf '=== page %s\n' "${f##*/}"; as_utf8 "$f" | html_text; done > "$g/text" ;;
+      n,*) html_text "$path" > "$g/text" ;;
       *.pdf) command -v pdftotext > /dev/null || command -v mutool > /dev/null || command -v gs > /dev/null || { no_pdf=$((no_pdf + 1)); continue; }
              pdf_text "$path" > "$g/text" ;;
-      *) { echo '=== page 1'; as_utf8 "$path" | tr -d '\r'; } > "$g/text" ;;
+      *) { echo '=== page 1'; as_utf8 "$path" | letters | sed 's/[ \t\r]*$//'; } > "$g/text" ;;
     esac
-    if [ "$(grep -v '^=== page' "$g/text" | tr -d ' \n' | head -c 200 | wc -c)" -lt 50 ]; then
-      [ "$kind" = 1 ] || { rm -f "$o"; continue; }      # an HTML folder with frames or links only
+    if [ "$(grep -v -e '^=== page' -e ' $' "$g/text" | tr -d ' \n' | head -c 200 | wc -c)" -lt 50 ]; then
+      if [ "$kind" = n ]; then rm -f "$o"
+        if [ "$(wc -l < "$g/html")" -gt 5 ] || [ "$(tr '\n' '\0' < "$g/html" | xargs -0 cat | wc -c)" -gt 8000 ]; then
+          bad=$((bad + 1)); say 'no text in the HTML files, a browser loads it with JavaScript. Use the PDF of this document: %s' "$path"; fi
+        continue; fi      # a small file with frames or links only is nothing to report
       bad=$((bad + 1)); say 'no text in it (scanned pages, or copying is not allowed): %s' "$path"; rm -f "$o"; continue
     fi
     { printf '%s\n' "$head"; cat "$g/text"; } > "$o"
@@ -163,21 +220,29 @@ echo "# Documents (words: $words). Read the place with: read <file>, offset = th
 grep -liaF -f "$g/words" "$T"/doc/*.txt 2>/dev/null > "$g/hit"
 if [ -s "$g/hit" ]; then
   tr '\n' '\0' < "$g/hit" | W="$words" xargs -0 awk "$FOUND"'
-    # A page of a PDF or a section of an HTML page counts by how many of the words it has, best in one line or in the heading
-    function done(   k, c) { c = 0; for (k = 1; k <= n; k++) if (seen[k]) { c++; seen[k] = 0 }
-      if (c) printf "%d\t%s\t%d\t%s\t%s\t%d of %d words\t%s\n", c * 100 + best * 20 + (hits > 9 ? 9 : hits) - (lines > 10 && numbers * 2 > lines ? 60 : 0), file, at, page, title, c, n, substr(line, 1, 170)
-      best = hits = lines = numbers = 0; line = "" }      # a page where most lines end with a number is the index of the document: it comes later
-    FNR <= 2 { if (FNR == 1) { done(); file = FILENAME; page = ""; title = "" } next }
-    /^=== page / { done(); page = substr($0, 10); title = ""; next }
-    /\.\.\.\.|\. \. \. / { next }                                                    # table of contents
+    # A page of a PDF or a section of an HTML page counts by how many of the words are close together in it, in 8 lines, and in the
+    # best line or the heading. Words elsewhere on the page, in its title or in the name of the document count less. If two places
+    # are equal, HTML comes first: it has more detail
+    function done(   k, c, r, t, d) { c = r = t = d = 0; for (k = 1; k <= n; k++) { if (near[k]) c++; else if (pn[k]) t++; else if (seen[k]) r++; else if (dn[k]) d++; seen[k] = near[k] = 0 }
+      if (c) printf "%d\t%s\t%d\t%s\t%s\t%d of %d words\t%s\n", c * 100 + t * 90 + r * 40 + d * 60 + best * 20 + (hits > 9 ? 9 : hits) + (html ? 15 : 0) - (lists || (lines > 10 && numbers * 2 > lines) ? 60 : 0), file, at, page, title, c + r + t + d, n, substr(line, 1, 170)
+      best = top = bl = hits = lines = numbers = 0; line = "" }      # a page where most lines end with a number is the index of the document: it comes later
+    FNR == 1 { done(); file = FILENAME; page = title = ""; html = (file ~ /_html(_[0-9]+)?\.txt$/); found(tolower($0)); for (k = 1; k <= n; k++) { dn[k] = got[k]; pn[k] = 0 } next }
+    FNR == 2 { next }
+    /^=== page / { done(); page = substr($0, 10); title = ""; first = 1; found(tolower(page)); for (k = 1; k <= n; k++) pn[k] = got[k]
+      x = tolower(page); lists = (x ~ /^(index|menu|toc|contents|search|genindex|annotated|classes|hierarchy|inherits|functions|globals|files|namespace|modindex|all)[a-z0-9_-]*\.html?/ || x ~ /(_source|-members|_members)\.html?/); next }
+    / $/ { next }                                                                          # a line that is on many pages
+    /\.\.\.\.|\. \. \. / { next }                                                          # table of contents
     /^# / { done(); title = substr($0, 3, 70) }
     /^ *([0-9]+(\.[0-9]+)+|Chapter [0-9]+|Appendix [A-Z])\.? +[A-Z]/ { title = $0; gsub(/[ \t]+/, " ", title); sub(/^ /, "", title); title = substr(title, 1, 70) }
     /[^ ]/ { lines++ } /[^ ].*[ .,][0-9]+$/ { numbers++ }
-    { c = found(tolower($0)); if (!c) next; hits += c; for (k = 1; k <= n; k++) if (got[k]) seen[k] = 1
-      if (index(title, substr($0, 3, 40))) c += 0.5
-      if (c > best) { best = c; line = $0; gsub(/[ \t]+/, " ", line); at = FNR } }
-    END { done() }' | sort -t"$(printf '\t')" -k1,1nr -k2,2 -k3,3n | awk -F'\t' '!($7 in s) && ++c[$2] <= 5 { s[$7] = 1; print }' | head -12 |
-    awk -F'\t' '{ printf "%s:%s  page %s%s, %s:%s\n", $2, $3, $4, ($5 == "" ? "" : ", \"" $5 "\""), $6, " " $7 }'
+    { c = found(tolower($0)); if (!c) next; hits += c; w8 = 0; for (k = 1; k <= n; k++) { if (got[k]) seen[k] = FNR; if (seen[k] && seen[k] > FNR - 8) w8++ }
+      if (/^# /) { c += 0.5; if (first) for (k = 1; k <= n; k++) if (got[k]) pn[k] = 1; first = 0 }
+      if (!bl || FNR - bl >= 8 || c >= bc) { bl = FNR; bc = c; bt = $0 }                    # the best line of these 8 is shown
+      if (w8 * 100 + bc * 20 > top) { top = w8 * 100 + bc * 20; best = bc; line = bt; gsub(/[ \t]+/, " ", line); at = bl; for (k = 1; k <= n; k++) near[k] = (seen[k] && seen[k] > FNR - 8) } }
+    /^# / { first = 0 }
+    END { done() }' | sort -t"$(printf '\t')" -k1,1nr -k2,2 -k3,3n | awk -F'\t' '!($7 in s) && ++c[$2] <= ($2 ~ /_html/ ? 8 : 5) && ++d[$2, $4] <= 3 { s[$7] = 1; print }' | head -12 > "$g/best"
+  awk -F'\t' '{ printf "%s:%s  page %s%s, %s:%s\n", $2, $3, $4, ($5 == "" ? "" : ", \"" $5 "\""), $6, " " $7 }' "$g/best"
+  echo "Original of each document:"; cut -f2 "$g/best" | sort -u | while IFS= read -r o; do printf '  %s = %s\n' "${o##*/}" "$(sed -n '1s/^Source: //p' "$o")"; done
 elif [ -z "$(ls "$T/doc")" ]; then echo "  no document was indexed, tell the user"
 else echo "  nothing found"; fi
 

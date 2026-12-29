@@ -34,7 +34,7 @@ RS, VP, test cases and VIP documents stay inside: before any text goes to a mode
 | `tools/lock.sh`, `independent.sh`, `official_run.sh` | Lock of the checkers, independent review, official run |
 | `tools/trace.sh`, `weekly.sh` | Trace matrix, rows to add to the VP, weekly figures |
 | `tools/lang_check.sh` | Finds text that is not in English in evidence and testbench |
-| `tools/vip.sh` | `index`: documents below `VIP_DIRS` (PDF, HTML, text) as text with page numbers, names in the sources. `find <words>`: pages, definitions, lines of the examples. `class <name>`: its fields and functions |
+| `tools/vip.sh` | `index`: documents below `VIP_DIRS` (HTML, PDF, text) as text with their pages, names in the sources. `find <words>`: pages, definitions, lines of the examples; HTML comes before PDF if both have it. `class <name>`: its fields and functions |
 | `tools/scan_vip.sh`, `scan_old.sh`, `fail_digest.sh` | Read-only: classes of a VIP folder, inventory of old tests, digest of a failure |
 | `tb/dv_common/` | Common layer: test tasks, scoreboard and packet subscriber base classes, check counters |
 | `.opencode/` | 4 agents with their permissions, 21 commands (prompts), 1 skill |
@@ -61,10 +61,10 @@ OpenCode V2 is needed: V1 ignores the permission files, the scripts do not start
 
 | Tried | Not tried |
 | --- | --- |
-| Scripts: 175 checks with a fake log and a fake model (bash 5.2; gawk, mawk, busybox awk) | Questa, a real Questa log, the Makefile of a real project, bash 4.2 to 4.4 |
+| Scripts: 183 checks with a fake log and a fake model (bash 5.2; gawk, mawk, busybox awk) | Questa, a real Questa log, the Makefile of a real project, bash 4.2 to 4.4 |
 | Common layer and example tests: simulated with UVM 2020 (Verilator), compiled without errors with UVM 1.1d and 1.2 (slang) | Connection to a commercial VIP |
 | Packet subscriber: 29 cases (late, early, corrupted, missing, extra, never sent, reset in the middle, wrong time unit...) | Real traffic with long periods |
-| `vip.sh`: the HTML and text documentation of UVM 1.2, 3 PDF manuals (140 pages), made-up PDFs with headers, contents and index | Documents of a commercial VIP |
+| `vip.sh`: 25 questions to the HTML reference of UVM 1.2 (right page among the first three 24 times), 3 PDF manuals (140 pages), a made-up manual in 9 HTML layouts (no sentence lost, right page first in 108 of 108 searches), class references of Doxygen and Javadoc | Documents of a commercial VIP |
 | `scan_vip.sh`: compared with a real parser on the 328 classes of the UVM library | A real VIP folder, encrypted files |
 | Reading of lists: 144 generated files compared with a reference parser, 68 kinds of requirement cells (ranges, short forms, typing mistakes), 3000 requirements with 6000 VP rows | A real RS and VP |
 | Permissions of the agents and the commands: OpenCode 2.6.7 with a fake model server | Quality of the answers of the real model |

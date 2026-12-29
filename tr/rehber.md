@@ -68,13 +68,13 @@ VIP’yi bir kez gösterirsin:
 
 1. `settings.sh` içindeki `VIP_DIRS` satırına doküman, kaynak ve örnek klasörlerini yaz. Bütün kurulumu veriyorsan `VIP_ONLY` ile kullandığın protokolleri seç (ör. `axi4 uart common`).
 2. `tools/install.sh --permissions` klasörleri okumaya açar. `VIP_DIRS` içinde RTL varsa açmaz.
-3. `tools/vip.sh index` PDF, HTML ve metinleri `vip_text/` altına çevirir, kaynaklardaki isimleri listeler. VIP sürümü değişince tekrarla.
+3. `tools/vip.sh index` HTML, PDF ve metinleri `vip_text/` altına çevirir, kaynaklardaki isimleri listeler. Bir bilgi hem HTML’de hem PDF’te varsa aramada HTML önce gelir. VIP sürümü değişince tekrarla.
 
 Sonrasında merak ettiğini `/vip <soru>` ile sorarsın. `/write-wrapper`, `/write-adapter` ve diğer taslak komutları gerektiğinde kendileri arar, `/analyze-fail` VIP hatasının ne demek olduğuna bakar. Güvenme sırası: projede çalışan kod, kurulu VIP’nin kaynağı, doküman.
 
 Modelden her ismin yanına dosya ve satırı ya da sayfayı yazması, bulamadığını `NOT FOUND` diye listelemesi isteniyor. Yanında kaynak olmayan isme güvenme.
 
-PDF için `pdftotext` gerekir (paketin adı `poppler-utils`). Taranmış PDF okunamaz, script adını yazar. `vip_text/` firma dokümanının kopyasıdır: SVN’e koyma, dışarı çıkarma.
+HTML için bir şey kurman gerekmez, PDF için `pdftotext` gerekir (paketin adı `poppler-utils`). Taranmış PDF ve içeriği tarayıcıda JavaScript ile yüklenen HTML okunamaz, script adını yazar. `vip_text/` firma dokümanının kopyasıdır: SVN’e koyma, dışarı çıkarma.
 
 ### Testbench ortak katmanı
 
@@ -680,7 +680,7 @@ Documents that were indexed:
 Format of the answer:
 - The answer, at most 10 lines
 - The shortest code that shows it, if the question is about code. Only names you saw, with `// source: file:line` behind them. A value the project must fill in is written as `<...>`
-- Sources: document and page, file:line
+- Sources: for a PDF its name and page, for HTML the file and the heading, for code file:line
 - `NOT FOUND:` what you could not find, and the words you searched for
 
 Do not write a file. Do not answer from memory: names differ between versions of a VIP. If the search finds nothing, say so.
