@@ -44,7 +44,8 @@ Test case’in durumu, içinde durduğu `tc/` klasörüdür: `ls tc/review` ince
 | `tools/scan_old.sh` | Eski testlerin envanterini çıkarır |
 | `tools/trace.sh` | VP’ye eklenecek satırları (`vp/update.csv`) ve bütün matrisi çıkarır: requirement, VP, test case, test, sonuç (`log/trace.csv`) |
 | `tools/weekly.sh` | Haftalık ret oranını, ret sebeplerini ve test başına süreyi yazar |
-| `tools/install.sh` | Paketi projeye kurar, RTL klasörlerini AI’a kapatır, VIP klasörlerini okumaya açar |
+| `tools/setup.sh` | Paketi projeye kurar ya da günceller. Sonra ayarları tek tek sorar: model, klasörler, komutlar, deneme derlemesi |
+| `tools/install.sh` | `setup.sh` kurulumu buna yaptırır. `--permissions` ile RTL klasörlerini AI’a kapatır, VIP klasörlerini okumaya açar |
 
 ### AI’ın dört rolü
 
@@ -204,9 +205,9 @@ Script’lerin, testbench ortak katmanının ve AI’ın dosyaya yazdığı her 
 | --- | --- | --- | --- |
 | 1 | Paketi VM’de dene | `bash selftest/run.sh` | Son satırda “0 FAILED” yazıyor |
 | 2 | OpenCode V2’yi VM’e kur, DeepSeek’e bağla | Aşağıdaki OpenCode bölümü | `opencode run --standalone "merhaba"` cevap veriyor |
-| 3 | Projeye kur | `bash tools/install.sh <proje klasörü>` | Yanına konan `.new` dosyalarına baktın |
+| 3 | Projeye kur, ayarla | `bash ~/dv_automation/tools/setup.sh <proje klasörü>`, sorduklarına cevap ver | Klasör listesini okudun, sonda `PROVA TAMAM` yazdı |
 | 4 | RS ve VP’yi okut, farklara bak | `/csv-columns rs.csv vp.csv`, sonra verdiği satır ve komutlar | `vp/gaps.csv` satırlarına baktın |
-| 5 | Ayarları bul, VIP’yi göster | `/find-settings`, sonra `settings.sh`, `tools/install.sh --permissions` ve `tools/vip.sh index` | `[VERIFY]` satırlarının hepsi kontrol edildi, `tools/vip.sh find <kelime>` sayfa buluyor |
+| 5 | Ayarları bul, VIP’yi göster | `/find-settings`, sonra `tools/setup.sh --apply` ve `tools/vip.sh index` | `[VERIFY]` satırlarının hepsi kontrol edildi, `tools/vip.sh find <kelime>` sayfa buluyor |
 | 6 | Eski projeleri kütüphaneye al | `LIBRARY` ve `PROJECT` satırları, sonra eski proje başına bir `tools/library.sh import` | `tools/library.sh` I2C’nin bütün versiyonlarını listeliyor |
 | 7 | Register haritasını çıkar | `/reg-map <register dokümanı>` | Register sayısı dokümanla aynı, dosya `prompt/constants.svh` oldu |
 | 8 | Eski testleri tara | `/scan-old <klasör>` | Örnek adayları ve eksik task listesi çıktı |
@@ -219,6 +220,10 @@ Script’lerin, testbench ortak katmanının ve AI’ın dosyaya yazdığı her 
 | 15 | Prova yap | `./nightly.sh --dry-run` | `PROVA TAMAM` yazdı |
 | 16 | Test case’leri (YAML) çıkar | “RS ve VP’den YAML’a” bölümü | Pilot için 3 onaylı test case var |
 | 17 | Pilot, gündüz | `./nightly.sh tc_a tc_b tc_c` | Eski elle yazılmış testle sonuç aynı ya da farkın sebebi belli |
+
+`setup.sh` çoğu cevabı kendisi bulur, Enter yeter. Tek istisna klasör listesi, onu okumadan geçme: “Testbench” altında kalan bir tasarım klasörünü AI okuyabilir.
+
+Paketi güncellemek için `git -C ~/dv_automation pull`, sonra 3. satırdaki komutu tekrar çalıştır. Ayarların ve kendi değiştirdiğin dosyalar kalır, gerisi yenilenir.
 
 Pilot temizse geceye 10 test bırak (`NIGHT_LIMIT` zaten 10).
 
@@ -369,7 +374,7 @@ VM’in içine al: derleme, dosyalar ve izinler aynı makinede olur, SSH ve payl
 
 VM’in Linux sürümü eski olsa da OpenCode çalışmalı: 2.6.7 sürümü [RHEL 7 çekirdeği ve glibc 2.17 ile yetinen](https://bun.sh/docs/installation) Bun 1.4.4 ile derlenmiş. RHEL 7’de denemedim, `opencode --version` cevap veriyorsa sorun yok.
 
-Rocky Linux için ayrı bir ayar yok. Eksik olabilecek paketler: `sudo dnf install subversion tmux unzip poppler-utils`. Script’ler Rocky 8 ve 9 ile aynı yaştaki bash, gawk ve GNU araçlarıyla 354 kontrolün hepsini geçti; Rocky’nin kendisinde denemedim.
+Rocky Linux için ayrı bir ayar yok. Eksik olabilecek paketler: `sudo dnf install subversion tmux unzip poppler-utils`. Script’ler Rocky 8 ve 9 ile aynı yaştaki bash, gawk ve GNU araçlarıyla 393 kontrolün hepsini geçti; Rocky’nin kendisinde denemedim.
 
 ```bash
 # İnternetli makinede: tek dosyalık program, yaklaşık 130 MB
@@ -381,7 +386,7 @@ tar xzf opencode-cli-linux-x64-*.tgz && mkdir -p ~/bin && cp package/bin/opencod
 curl http://MODEL-SUNUCUSU:8000/v1/models
 ```
 
-Model ayarı için paketteki `opencode.example.json` dosyasını `opencode.json` adıyla kaydet. Sunucu adresini ve model adını Windows’taki çalışan ayarından al.
+Model ayarını `tools/setup.sh` yapar: VM’deki OpenCode ayarında bir model sunucusu varsa onu bulup `opencode.json` dosyasına yazar, yoksa adresini ve model adını sorar. Elle yazacaksan örneği `opencode.example.json`.
 
 Dış modelleri ve paylaşımı kapatan satırları silme. Script’ler modele metin göndermeden önce bu dosyaya bakar: o satırlar yoksa ya da sunucunun adresi iç ağ adresi değilse (10.x, 172.16-31.x, 192.168.x) durur. Kendi sunucun başka bir adresteyse adını `settings.sh` içinde `MODEL_HOST` satırına yaz.
 
@@ -762,9 +767,9 @@ Answer in Turkish.
 ### /find-settings
 
 ```text
-Find the right value in this project for the settings marked [VERIFY] in `settings.sh`. Do not change any file, write the result as your answer.
+Find the right value in this project for the settings marked [VERIFY] in `settings.sh`. Do not change `settings.sh`: I take your values over one by one.
 
-Read first: `settings.sh`, `Makefile`, the files the Makefile includes, the script called by the `sim_debug` target, the `.do`, `.tcl` and `.f` files.
+Read first: `settings.sh` (RUN_CMD shows in which folder a test is started), the `Makefile` in that folder, the files it includes, the script called by the `sim_debug` target, the `.do`, `.tcl` and `.f` files.
 
 What to find:
 1. RUN_CMD: which make variable is connected to `-sv_seed` in the `vsim` call? If there is none, a seed cannot be given today: write which line needs what.
@@ -776,8 +781,13 @@ What to find:
 7. In which folder is the `work` library created?
 8. VIP_DIRS: where is the VIP installed? Look for include directories outside the project, for `-mvchome` in the `vsim` call, for `MvcHome` in `modelsim.ini`, and for the environment variables behind them. Name the folders with documents, sources and examples of the protocols this project uses, as far as you can see them with `glob`.
 
-Format of the answer: first the lines to paste into `settings.sh`, each ending with `# source: file:line`. Then one sentence each for 1, 6 and 7.
-Do not write a value you did not see in a file, write `NOT FOUND: <setting>`.
+Paths are relative to the folder of `settings.sh`, commands are run from there.
+
+Write the values into the file `code_drafts/settings.txt`, one line for each setting you found, in exactly this form, without a quote inside the value:
+`WAVE_FILE='sim/rundir/vsim.wlf'  # source: sim/rundir/Makefile:12`
+Do not write a value you did not see in a file.
+
+Your answer: `NOT FOUND: <setting>` for the others, and one sentence each for 1, 6 and 7. The last line is the next step, for the terminal: `tools/setup.sh --apply`
 
 Answer in Turkish.
 ```

@@ -6,8 +6,19 @@
 case "${1:-}" in -*|'') P='' ;; *) P=$(cd "$1" 2>/dev/null && pwd) || { echo "ERROR: $1 does not exist" >&2; exit 1; } ;; esac
 . "$(dirname "$0")/common.sh"
 
+rtl_links() {  # <project> <RTL folders>: links in the project that lead into the RTL, or to a folder with the RTL in it. OpenCode compares the path the model used
+  local l t r d
+  (cd "$1" && find . -name '.?*' -prune -o -type l -print) | sed 's|^\./||' | while IFS= read -r l; do
+    t=$(readlink -f "$1/$l") && [ -e "$t" ] || continue
+    for d in $2; do d=${d#./}; d=${d%/}; r=$(readlink -f "$1/$d") || continue
+      case "$d/" in "$l"/*) continue ;; esac      # the RTL folder itself is a link, or below one
+      case "$t/" in "$r"/*) ;; *) case "$r/" in "$t"/*) ;; *) continue ;; esac ;; esac
+      if [ -d "$t" ]; then printf '%s/*\n' "$l"; else printf '%s\n' "$l"; fi; break
+    done
+  done
+}
 write_permissions() {  # <project>: rewrites the "# RTL_DIRS" and "# VIP_DIRS" lines of the agent files from settings.sh
-  local f d lines='' dirs vip='' p
+  local f d lines='' dirs vip='' p links=''
   # shellcheck source=/dev/null
   dirs=$(. "$1/settings.sh" > /dev/null; printf '%s' "$RTL_DIRS")
   for d in $dirs; do
@@ -15,6 +26,10 @@ write_permissions() {  # <project>: rewrites the "# RTL_DIRS" and "# VIP_DIRS" l
     lines="$lines  - { action: read, resource: \"$d/*\", effect: deny } # RTL_DIRS
 "
   done
+  while IFS= read -r d; do
+    links="$links ${d%/\*}"; lines="$lines  - { action: read, resource: \"$d\", effect: deny } # RTL_DIRS
+"
+  done < <(rtl_links "$1" "$dirs")
   # Folders of the VIP outside the project: the agent that drafts code may read them without asking. If a folder is a link
   # both paths are needed: OpenCode compares the path the model used
   # shellcheck source=/dev/null
@@ -30,9 +45,10 @@ write_permissions() {  # <project>: rewrites the "# RTL_DIRS" and "# VIP_DIRS" l
   for f in "$1"/.opencode/agents/*.md; do
     grep -q '# RTL_DIRS' "$f" || continue
     L="$lines" V="$vip" awk '/# RTL_DIRS/ { if (!y) printf "%s", ENVIRON["L"]; y = 1; next } /# VIP_DIRS/ { next } { print }
-      /action: external_directory, resource: "\*", effect: ask/ { printf "%s", ENVIRON["V"] }' "$f" > "$f.tmp" && cat "$f.tmp" > "$f"; rm -f "$f.tmp"
+      /action: external_directory, resource: "\*", effect: ask/ { printf "%s", ENVIRON["V"] }' "$f" > "$f.tmp" && { cmp -s "$f.tmp" "$f" || cat "$f.tmp" > "$f"; }; rm -f "$f.tmp"
   done
   say 'RTL folders closed to the agents: %s' "$dirs"
+  [ -z "$links" ] || say 'closed as well, because they lead there:%s' "$links"
   [ -z "$vip" ] || say 'VIP folders open for reading: %s' "$(printf '%s' "$vip" | sed 's/.*resource: "\([^"]*\)\/\*".*/\1/' | paste -sd' ' -)"
 }
 check_tools() {

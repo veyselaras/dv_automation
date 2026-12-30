@@ -403,6 +403,9 @@ already there, put next to it: %s	zaten vardı, yanına konan dosya: %s
 %s files installed: %s	%s dosya kuruldu: %s
 Next: cd %s, then run: %s. It asks for the settings	Sıradaki: cd %s, sonra çalıştır: %s. Ayarları sana sorar
 %s files updated	%s dosya güncellendi
+The permissions of the agents were out of date (RTL_DIRS, VIP_DIRS or a link to the RTL). They are corrected	Agent izinleri eskiydi (RTL_DIRS, VIP_DIRS ya da RTL'e giden bir link). Düzeltildi
+closed as well, because they lead there:%s	oraya giden şu linkler de kapatıldı:%s
+WARNING: the variable %s of this terminal leads to another copy of the project: %s. If your Makefile uses it, that copy is compiled and not this one. Close this with n and type:	UYARI: bu terminaldeki %s değişkeni projenin başka bir kopyasını gösteriyor: %s. Makefile onu kullanıyorsa bu klasör değil o kopya derlenir. Birazdan h yazıp çık, sonra şunu yaz:
 new setting in settings.sh: %s	settings.sh'e yeni ayar eklendi: %s
 n no	h hayır hayir n no
 1/4 Model server	1/4 Model sunucusu

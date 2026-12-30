@@ -4,6 +4,12 @@
 export LC_ALL=C
 umask 002
 
+# The terminal can have variables with the same names as ours (PROJECT, ROOT...). The commands of the project get all of them as they were when the
+# first of our scripts started, see vm_run: /proc keeps them. DV_TOP is the number of that process and the time it started
+started() { local s; IFS= read -r s 2>/dev/null < "/proc/$1/stat" || return 1; s=${s##*) }; set -- $s; printf '%s' "${20}"; }
+[ -n "${DV_TOP:-}" ] && [ "$(started "${DV_TOP% *}")" = "${DV_TOP#* }" ] || DV_TOP="$$ $(started $$)"
+export DV_TOP
+
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd) || exit 2
 cd "$ROOT" || exit 2
 # shellcheck source=/dev/null
@@ -315,7 +321,9 @@ vm_run() {  # <seconds> <command>: runs make commands here, or in the VM over SS
   if [ -n "$VM_SSH" ]; then
     ssh -o BatchMode=yes "$VM_SSH" "cd $(printf %q "$VM_DIR") && timeout -k 30 $1 bash -c $(printf %q "$2")" < /dev/null
   else
-    timeout -k 30 "$1" bash -c "$2" < /dev/null 9>&-      # 9>&-: the lock of nightly.sh must not stay open in a child process
+    local e=() x; while IFS= read -r -d '' x; do e+=("$x"); done 2>/dev/null < "/proc/${DV_TOP% *}/environ"
+    [ "${#e[@]}" = 0 ] || e=(env -i "${e[@]}" LC_ALL=C)
+    timeout -k 30 "$1" ${e[@]+"${e[@]}"} bash -c "$2" < /dev/null 9>&-      # 9>&-: the lock of nightly.sh must not stay open in a child process
   fi
 }
 
@@ -493,7 +501,7 @@ need_english() {  # <text>: free text that goes into a record
 # tc/, tests/rejected and the techniques are left out: you may be approving or rejecting at the same time, and the model cannot write there.
 manifest() {  # <path pattern to leave out>
   # shellcheck disable=SC2086
-  { find $RTL_DIRS $TB_DIRS -type f \( -name '*.sv' -o -name '*.svh' -o -name '*.v' -o -name '*.vh' -o -name '*.vhd' \
+  { find -H $RTL_DIRS $TB_DIRS -type f \( -name '*.sv' -o -name '*.svh' -o -name '*.v' -o -name '*.vh' -o -name '*.vhd' \
          -o -name '*.vhdl' -o -name '*.sva' \) -printf '%p %s %T@\n'
     find tests prompt req vp .opencode tools checker_tests ./*.sh AGENTS.md opencode.json opencode.jsonc Makefile checker_locks.csv fail_decisions.csv -type f -printf '%p %s %T@\n'
   } 2>/dev/null | grep -v -E "^(tests/rejected/[^ ]*|\.opencode/skills/technique-[^ ]*|$1${GUARD_EXCLUDE:+|$GUARD_EXCLUDE}) " | sort -u
@@ -578,6 +586,9 @@ oc_ready() {  # <agent>: is it OpenCode V2, is the agent file there, does the mo
   [ "${s%%.*}" -ge 2 ] || { why 'opencode %s found. The permission files are in V2 format and V1 ignores them. Install V2 first' "$s"; return 1; }
   [ -f ".opencode/agents/$1.md" ] || { why '%s is missing' ".opencode/agents/$1.md"; return 1; }
   model_closed || return 1
+  # RTL_DIRS was changed by hand, or there is a new link to the RTL: the permissions of the agents follow
+  s=$(cat .opencode/agents/*.md | sha256sum); tools/install.sh --permissions > /dev/null 2>&1
+  [ "$s" = "$(cat .opencode/agents/*.md | sha256sum)" ] || say 'The permissions of the agents were out of date (RTL_DIRS, VIP_DIRS or a link to the RTL). They are corrected'
   oc_ask "$1" 300 'Write only this word: READY' "log/.ready" "log/.ready.err" ||
     { why 'the model did not answer: %s' "$(tail -1 log/.ready.err 2>/dev/null | cut -c1-200)"; return 1; }
 }

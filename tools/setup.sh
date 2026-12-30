@@ -45,7 +45,7 @@ if [ -n "$P" ] && [ "$P" != "$ROOT" ]; then
   if [ -f "$P/settings.sh" ] && ! bash -n "$P/settings.sh" 2>/dev/null; then mv "$P/settings.sh" "$P/settings.sh.broken"
     say 'settings.sh of the project could not be read, a quote is missing in it. It is settings.sh.broken now, a new one comes in its place'; fi
   SETUP=1 bash tools/install.sh "$P" < /dev/null || exit 1
-  cd "$P" && exec bash tools/setup.sh
+  cd "$P" && bash tools/setup.sh; exit      # no exec: the variables of the terminal are read from this process
 fi
 [ ! -d selftest ] || die 'Usage: %s' 'bash tools/setup.sh <top folder of your project>'
 tmp=$(mktemp -d) || exit 1; trap 'rm -rf "${tmp:?}"' EXIT
@@ -139,9 +139,13 @@ done
 
 # -------------------------------------------------------------- 2 folders ----
 title '2/4 Folders of the design and the testbench'
-find . -type d \( -name '.*' ! -name . -o -name node_modules -o -name work \) -prune -o -type d -print | sed 's|^\./||' | grep -v -E '^(\.|log|reviews|official|code_drafts|checker_tests|req|vp|vip_text|prompt|docs|tools|tr|tc|tb/dv_common|tests/(examples|generated|rejected))(/|$)' > "$tmp/dirs"
-find . -type d \( -name '.*' ! -name . -o -name node_modules -o -name work \) -prune -o -type f \( "${HDL[@]}" \) -print |
-  sed 's|^\./||' | grep -v -E '^(tb/dv_common|tests/(examples|generated|rejected|generated_list)|prompt|code_drafts|docs|log|official|checker_tests)(/|\.)' > "$tmp/files"
+SKIP=(-type d '(' -name '.?*' -o -name node_modules -o -name work ')' -prune -o); here=$(pwd -P)
+OURS='^(log|reviews|official|code_drafts|checker_tests|req|vp|vip_text|prompt|docs|tools|tr|tc|tb/dv_common|tests/(examples|generated|rejected))(/|$)|^tests/generated_'
+names() { sed -e 's|^\./||' -e 's|/$||' | grep -v -x -F . | grep -v -E "$OURS"; }
+# A folder that is a link to a place outside the project belongs to it, too. At most 2000 files of each are looked at, it could be an installation of a tool
+find . "${SKIP[@]}" -type l -xtype d -print | names | while IFS= read -r l; do t=$(readlink -f "$l"); case "$t/" in "$here"/*) ;; *) case "$here/" in "$t"/*) ;; *) printf '%s\n' "$l" ;; esac ;; esac; done > "$tmp/links"
+{ find . "${SKIP[@]}" -type d -print; while IFS= read -r l; do find -H "$l" "${SKIP[@]}" -type d -print 2>/dev/null | head -2000; done < "$tmp/links"; } | names > "$tmp/dirs"
+{ find . "${SKIP[@]}" -xtype f \( "${HDL[@]}" \) -print; while IFS= read -r l; do find -H "$l" "${SKIP[@]}" -xtype f \( "${HDL[@]}" \) -print 2>/dev/null | head -2000; done < "$tmp/links"; } | names > "$tmp/files"
 [ -s "$tmp/files" ] || die 'there is no Verilog, SystemVerilog or VHDL file below %s. This has to be the top folder of the project, with the design and the tests in it' "$ROOT"
 grep -q ' ' "$tmp/files" && say 'WARNING: a folder or file with a space in its name cannot be used: %s' "$(grep -m1 ' ' "$tmp/files")"
 looks() { tr '\n' '\0' < "$tmp/files" | xargs -0 grep -l -i -E "$1" 2>/dev/null; }
@@ -190,7 +194,7 @@ set_value RTL_DIRS "$rtl"; set_value TB_DIRS "$bench"; tools/install.sh --permis
 
 # ------------------------------------------------------------- 3 commands ----
 title '3/4 Commands for compile and simulation'
-find . -type d -name '.*' ! -name . -prune -o -type f \( -iname 'makefile*' -o -name '*.mk' -o -name '*.do' -o -name '*.tcl' \) -print | sed 's|^\./||' | grep -v '\.new$' > "$tmp/make"
+find . "${SKIP[@]}" -xtype f \( -iname 'makefile*' -o -name '*.mk' -o -name '*.do' -o -name '*.tcl' \) -print | names | grep -v '\.new$' > "$tmp/make"
 while IFS= read -r f; do case "${f##*/}" in [Mm]akefile|GNUmakefile) ;; *) continue ;; esac
   d=$(dirname "$f"); s=5; grep -q -E '^[^#]*sim_debug[^=]*:' "$f" && s=2; case "/$d/" in */run*/*) s=$((s - 1)) ;; esac; printf '%s\t%s\n' "$s" "$d"; done < "$tmp/make" | sort -s -k1,1n | cut -f2 > "$tmp/run"
 n=$(wc -l < "$tmp/run"); dir=$(head -1 "$tmp/run"); test_var=TEST_NAME; seed_var=''
@@ -209,6 +213,21 @@ x="$A $test_var=@TEST@ ${seed_var:-SEED}=@SEED@"; ! is_set RUN_CMD || x=${RUN_CM
 ask_command "$x" 'Command that runs one test. @TEST@ stands for the name of the test, @SEED@ for the seed'; set_value RUN_CMD "$go$A" "$guess"
 case "$A" in *@TEST@*) ;; *) say 'WARNING: without @TEST@ every run would start the same test' ;; esac
 [ -n "$seed_var" ] || say 'Note: no -sv_seed was found in the Makefiles. If the seed does not reach vsim, all runs of a test are the same. /find-settings looks at it more closely'
+
+# A variable of the terminal that leads to the project this folder was copied from? Then that one is compiled, without the tests of the AI
+tr '\0' '\n' < "/proc/${DV_TOP% *}/environ" 2>/dev/null | grep -E '^[A-Za-z_][A-Za-z_0-9]*=/' | grep -v -E '^(OLD)?PWD=' | while IFS='=' read -r v x; do
+  t=$(cd "$x" 2>/dev/null && pwd -P) || continue; case "$t/" in "$here"/*) continue ;; esac
+  for d in $rtl $bench; do f=$(D="$d/" awk 'index($0, ENVIRON["D"]) == 1 { print; exit }' "$tmp/files"); p=''
+    while case "$f" in */*) true ;; *) false ;; esac; do
+      if [ -f "$t/$f" ]; then printf '%s\t%s\t%s\n' "$v" "$x" "$here${p:+/${p%/}}"; break 2; fi
+      p="$p${f%%/*}/"; f=${f#*/}
+    done
+  done
+done > "$tmp/elsewhere"
+while IFS=$'\t' read -r v x d <&3; do printf '\n'
+  say 'WARNING: the variable %s of this terminal leads to another copy of the project: %s. If your Makefile uses it, that copy is compiled and not this one. Close this with n and type:' "$v" "$x"
+  case "${SHELL:-}" in *csh) printf '  setenv %s %s\n' "$v" "$d" ;; *) printf '  export %s=%s\n' "$v" "$d" ;; esac
+done 3< "$tmp/elsewhere"
 
 # ---------------------------------------------------------------- 4 trial ----
 title '4/4 Trial: model, permissions, compile'

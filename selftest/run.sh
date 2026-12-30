@@ -392,6 +392,12 @@ has tools/yaml_check.sh 'my own line' "update: a file you have changed stays"; i
 has settings.sh "^NIGHT_LIMIT=10" "update: a new setting is added"; has settings.sh "^WAVE_FILE='A/B/sim/rundir/vsim.wlf' " "your answers stay"; if [ -e settings.sh.new ] || [ -e .opencode/agents/drafter.md.new ]; then bad "and nothing else is reported"; else ok "and nothing else is reported"; fi
 sed -i "s/^SEEDS=.*/SEEDS='1 2/" settings.sh; tools/setup.sh > "$G/last" 2>&1 < /dev/null; has "$G/last" 'a quote is missing in it' "a broken settings.sh is reported by every script"
 answers '\n\n\n\n\nn\n' "$PKG/tools/setup.sh" .; has "$G/last" 'It is settings.sh.broken now' "and replaced by the setup"; has settings.sh "^RTL_DIRS='A/B/rtl A/dsp' " "which asks again"
+mkdir "$G/orig"; cp -r A "$G/orig/"; mv A/B/sim/rundir/Makefile A/B/mak/sim.mk; ln -s ../../mak/sim.mk A/B/sim/rundir/Makefile; ln -s ../../rtl/top.sv A/B/sim/rundir/dut.sv; ln -s "$G/orig/A/dsp" A/linked
+PRJ="$G/orig" PROJECT=team answers '\n\n\n\n\n\n' tools/setup.sh; has "$G/last" '^DRY RUN OK' "a Makefile that is a link is found"; has settings.sh "^RTL_DIRS='A/B/rtl A/dsp A/linked' " "a design folder that is a link, too"
+has .opencode/agents/drafter.md 'read, resource: "A/B/sim/rundir/dut.sv", effect: deny' "a link that leads to the design is closed"; has "$G/last" 'variable PRJ .* another copy of the project: .*/orig\.' "a variable that leads to another copy of the project is reported"
+hasnt "$G/last" 'variable (PROJECT|PWD|HOME)' "others are not"; has log/last_compile.log 'PROJECT=team' "a command of the project sees the variables of the terminal, not ours with the same name"
+mkdir A/later; echo 'module l; endmodule' > A/later/l.v; sed -i "s|^RTL_DIRS='A/B/rtl|RTL_DIRS='A/later A/B/rtl|" settings.sh; ./nightly.sh --dry-run > "$G/last" 2>&1; has .opencode/agents/drafter.md 'read, resource: "A/later/\*", effect: deny' "RTL_DIRS changed by hand: closed before the next call of the model"; has "$G/last" 'permissions of the agents were out of date' "and said"
+./nightly.sh --dry-run > "$G/last" 2>&1; hasnt "$G/last" 'out of date' "once"
 
 cd "$G/vp" || exit 1
 echo "== Nothing goes to a model outside"

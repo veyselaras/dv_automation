@@ -98,7 +98,7 @@ tools/vip.sh index                   # once, if VIP_DIRS is set: makes the VIP d
 tools/library.sh import <project> <rs.csv> <ID column> <text column>    # if LIBRARY is set: once for each old project
 ```
 
-`setup.sh` finds most answers itself, Enter takes them over: the model server in the settings of OpenCode on this machine, the folders of the design (closed to the agents) and of the testbench, the folder with the Makefile, the names of its variables for the test and the seed. Then it compiles once and ends with `DRY RUN OK`. It writes `opencode.json` and `settings.sh`, both can be changed by hand as well (after a change of `RTL_DIRS` or `VIP_DIRS`: `tools/install.sh --permissions`). Without the questions: `bash tools/install.sh /path/project`.
+`setup.sh` finds most answers itself, Enter takes them over: the model server in the settings of OpenCode on this machine, the folders of the design (closed to the agents) and of the testbench, the folder with the Makefile, the names of its variables for the test and the seed. Then it compiles once and ends with `DRY RUN OK`. It writes `opencode.json` and `settings.sh`, both can be changed by hand as well (after a change of `RTL_DIRS` or `VIP_DIRS`: `tools/install.sh --permissions`). A link somewhere in the project that leads to the design is closed as well: OpenCode compares the path, not the file behind it. If a variable of your terminal leads to another copy of the project, the script says so, because then that copy would be compiled. Without the questions: `bash tools/install.sh /path/project`.
 
 Update: `git pull`, then the same command again. A file that you have not changed is replaced, a file that you have changed stays (the new one is put next to it as `<file>.new`), your answers stay.
 
@@ -119,7 +119,7 @@ OpenChamber, a browser interface for OpenCode, uses the same commands, agents an
 
 | Tried | Not tried |
 | --- | --- |
-| Scripts: 393 checks with a fake log and a fake model (bash 4.4, 5.1 and 5.2; gawk 4.1, 5.1 and 5.2, mawk, busybox awk; grep, sed, find and coreutils of the age of Rocky Linux 8 and 9) | Questa, a real Questa log, the Makefile of a real project, bash 4.2 and 4.3, Rocky Linux itself |
+| Scripts: 402 checks with a fake log and a fake model (bash 4.4, 5.1 and 5.2; gawk 4.1, 5.1 and 5.2, mawk, busybox awk; grep, sed, find and coreutils of the age of Rocky Linux 8 and 9) | Questa, a real Questa log, the Makefile of a real project, bash 4.2 and 4.3, Rocky Linux itself |
 | Common layer and example tests: simulated with UVM 2020 (Verilator), compiled without errors with UVM 1.1d and 1.2 (slang) | Connection to a commercial VIP |
 | Test of a checker, real simulation: the scoreboard and the subscriber of the example pass 8 of 8 cases each. Three subscribers that were broken on purpose fail (upper limit too wide; a masked byte and a forgotten duration; a wrong constant) | A checker that takes the item of a commercial VIP |
 | Requirement IDs in existing checkers (`req_ids.sh`): 3,919 messages in 1,062 files of two open-source UVM testbenches, compared with a real parser: apart from the messages and the counting the code is the same. 35 messages in many styles of checks, simulated with all 625 combinations of their inputs: same errors, same order of statements | Checkers of a real project |
