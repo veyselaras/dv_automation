@@ -141,6 +141,11 @@ csv_add() {  # <file> <header> <field...>
   done
   printf '%s\n' "${line#"$CSV_SEP"}" >> "$file"
 }
+# Windows-1254 (files of a Turkish Windows) differs from Windows-1252 in 6 letters. Rocky and RHEL have the table for 1254 in an extra package
+# (glibc-gconv-extra), the one for 1252 is always there
+from_1254() {  # <file> [-c: leave out what is not a character]
+  ( set -o pipefail; iconv ${2:+"$2"} -f CP1252 -t UTF-8 "$1" | sed -e 's/\xc3\x90/\xc4\x9e/g; s/\xc3\x9d/\xc4\xb0/g; s/\xc3\x9e/\xc5\x9e/g' -e 's/\xc3\xb0/\xc4\x9f/g; s/\xc3\xbd/\xc4\xb1/g; s/\xc3\xbe/\xc5\x9f/g' )
+}
 # A list exported from Excel or DOORS: encoding, separator (; , or tab), quotes and line breaks inside cells are handled here.
 csv_table() {  # <file.csv> <target>: one line per row, cells separated by tabs, a line break inside a cell becomes \036
   local enc=UTF-8 sep
@@ -150,7 +155,8 @@ csv_table() {  # <file.csv> <target>: one line per row, cells separated by tabs,
     *) iconv -f UTF-8 -t UTF-8 "$1" > /dev/null 2>&1 || { enc=CP1254             # the plain "CSV" of Excel on a Turkish Windows
          say 'Note: %s is not UTF-8, it was read as Windows-1254. Check the special characters.' "$1"; } ;;
   esac
-  iconv -f "$enc" -t UTF-8 "$1" | sed '1s/^\xef\xbb\xbf//' > "$2.utf8" || die "the character encoding is not clear, save it as 'CSV UTF-8' in Excel"
+  if [ "$enc" = CP1254 ]; then from_1254 "$1"; else iconv -f "$enc" -t UTF-8 "$1"; fi > "$2.raw" || die "the character encoding is not clear, save it as 'CSV UTF-8' in Excel"
+  sed '1s/^\xef\xbb\xbf//' "$2.raw" > "$2.utf8"; rm -f "$2.raw"
   # The separator is the character that is there equally often in most rows
   sep=$(awk 'BEGIN { split("; , \t", c, " "); c[3] = "\t" }
     { n = length($0); for (i = 1; i <= n; i++) { x = substr($0, i, 1); if (x == "\"") q = !q; else if (!q) for (k = 1; k <= 3; k++) if (x == c[k]) m[k]++ } }
@@ -469,7 +475,7 @@ turkish() {  # stdin: prints "<line>: <word>: <text>" for each line with Turkish
     }
     END { exit !found }'
 }
-as_utf8() { if iconv -f UTF-8 -t UTF-8 "$1" > /dev/null 2>&1; then cat "$1"; else iconv -c -f CP1254 -t UTF-8 "$1"; fi; }  # <file>
+as_utf8() { if iconv -f UTF-8 -t UTF-8 "$1" > /dev/null 2>&1; then cat "$1"; else from_1254 "$1" -c; fi; }  # <file>
 turkish_lines() {  # stdin, <max>: like turkish, but shows the text only on the screen. A file gets just the line numbers.
   if [ "$SCREEN_OUT" = 1 ]; then turkish; else turkish | sed 's/:.*//'; fi | head -"$1"
 }

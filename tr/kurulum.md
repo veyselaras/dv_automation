@@ -14,6 +14,8 @@ tools/install.sh --permissions       # RTL_DIRS'i modele kapatır, VIP_DIRS'i ok
 tools/vip.sh index                   # VIP_DIRS doluysa bir kez: VIP dokümanlarını model için aranabilir yapar (bölüm 3)
 ```
 
+Rocky Linux ya da RHEL: eksik olabilecek paketler için `sudo dnf install subversion tmux unzip poppler-utils`. Gerisi temel kurulumda var.
+
 OpenCode V2 gerekir (`opencode --version`). V1 bu izin dosyalarını yok sayar, script'ler V1'de başlamaz.
 Model ayarı: `opencode.example.json` dosyasını `opencode.json` yap, sunucu adresini ve model adını yaz. Dış modelleri ve paylaşımı kapatan satırları silme: onlar yoksa script'ler modele hiçbir şey göndermez. Sunucunun adresi iç ağ adresi değilse (10.x, 172.16-31.x, 192.168.x) adını `settings.sh` içinde `MODEL_HOST` satırına yaz.
 
@@ -161,9 +163,9 @@ tools/lock.sh "subscriber status_sub" "trial" tb/demo_env.svh
 
 | Denendi | Denenmedi |
 | --- | --- |
-| Script'ler: sahte log ve sahte modelle 341 kontrol (bash 5.2; gawk, mawk, busybox awk) | Senin Makefile'ın, Questa 2020.1 ve 2025, gerçek Questa log'u |
+| Script'ler: sahte log ve sahte modelle 344 kontrol (bash 4.4, 5.1 ve 5.2; gawk 4.1, 5.1 ve 5.2, mawk, busybox awk). Rocky Linux 8 ve 9 yaşındaki grep, sed, find ve coreutils ile de aynı sonuç | Senin Makefile'ın, Questa 2020.1 ve 2025, gerçek Questa log'u |
 | CSV okuma: 144 uydurma dosya Python'un okuyucusuyla karşılaştırıldı; 68 farklı ID yazımı (aralık, kısaltma, yazım hatası); 3000 requirement ve 6000 VP satırı | Senin RS ve VP dosyaların |
-| SV dosyaları ve örnek testler: UVM 2020 ile gerçek simülasyon (Verilator), UVM 1.1d ve 1.2 ile hatasız derleme (slang) | QVIP bağlantısı, eski bash (4.2-4.4) |
+| SV dosyaları ve örnek testler: UVM 2020 ile gerçek simülasyon (Verilator), UVM 1.1d ve 1.2 ile hatasız derleme (slang) | QVIP bağlantısı, bash 4.2 ve 4.3, Rocky Linux'un kendisi |
 | Checker sınaması, gerçek simülasyonla: örnek projenin scoreboard'u ve subscriber'ı 8 durumun 8'ini geçti. Bilerek bozduğum üç subscriber kaldı (üst limit geniş; maskelenmiş byte ve unutulmuş süre; yanlış sabit) | QVIP'nin kendi transaction'ını alan checker |
 | Mevcut checker'a Req ID ekleme (`req_ids.sh`): iki açık kaynak UVM testbench'inin 1.062 dosyasında 3.919 mesaj, gerçek bir ayrıştırıcıyla karşılaştırma: mesajlar ve sayaç dışında kod aynı kaldı. 35 mesajlık, farklı yazım biçimlerinden oluşan bir sınıf 625 girdi kombinasyonuyla simüle edildi: hatalar ve çalışan satırlar aynı | Senin checker'ların |
 | Fail gruplama: 880'er sebepli iki uydurma set, etiketsiz mesajlar. Hiçbir grupta iki farklı sebep çıkmadı. Script'ten sonra yazdığım sette 34 sebep önce birden çok gruba bölündü, düzeltince hiçbiri | Senin regresyon log'ların |

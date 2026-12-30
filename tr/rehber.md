@@ -369,6 +369,8 @@ VM’in içine al: derleme, dosyalar ve izinler aynı makinede olur, SSH ve payl
 
 VM’in Linux sürümü eski olsa da OpenCode çalışmalı: 2.6.7 sürümü [RHEL 7 çekirdeği ve glibc 2.17 ile yetinen](https://bun.sh/docs/installation) Bun 1.4.4 ile derlenmiş. RHEL 7’de denemedim, `opencode --version` cevap veriyorsa sorun yok.
 
+Rocky Linux için ayrı bir ayar yok. Eksik olabilecek paketler: `sudo dnf install subversion tmux unzip poppler-utils`. Script’ler Rocky 8 ve 9 ile aynı yaştaki bash, gawk ve GNU araçlarıyla 344 kontrolün hepsini geçti; Rocky’nin kendisinde denemedim.
+
 ```bash
 # İnternetli makinede: tek dosyalık program, yaklaşık 130 MB
 npm pack @opencode/cli-linux-x64

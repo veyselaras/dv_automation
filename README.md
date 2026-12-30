@@ -96,6 +96,8 @@ tools/vip.sh index                   # once, if VIP_DIRS is set: makes the VIP d
 tools/library.sh import <project> <rs.csv> <ID column> <text column>    # if LIBRARY is set: once for each old project
 ```
 
+Rocky Linux or RHEL: `sudo dnf install subversion tmux unzip poppler-utils`, everything else is in the base installation.
+
 `vip_text/` holds the text of the vendor documents: keep it inside and do not commit it.
 
 OpenCode V2 is needed: V1 ignores the permission files, the scripts do not start with it. `opencode.example.json` is a configuration that the check above accepts.
@@ -104,7 +106,7 @@ OpenCode V2 is needed: V1 ignores the permission files, the scripts do not start
 
 | Tried | Not tried |
 | --- | --- |
-| Scripts: 341 checks with a fake log and a fake model (bash 5.2; gawk, mawk, busybox awk) | Questa, a real Questa log, the Makefile of a real project, bash 4.2 to 4.4 |
+| Scripts: 344 checks with a fake log and a fake model (bash 4.4, 5.1 and 5.2; gawk 4.1, 5.1 and 5.2, mawk, busybox awk; grep, sed, find and coreutils of the age of Rocky Linux 8 and 9) | Questa, a real Questa log, the Makefile of a real project, bash 4.2 and 4.3, Rocky Linux itself |
 | Common layer and example tests: simulated with UVM 2020 (Verilator), compiled without errors with UVM 1.1d and 1.2 (slang) | Connection to a commercial VIP |
 | Test of a checker, real simulation: the scoreboard and the subscriber of the example pass 8 of 8 cases each. Three subscribers that were broken on purpose fail (upper limit too wide; a masked byte and a forgotten duration; a wrong constant) | A checker that takes the item of a commercial VIP |
 | Requirement IDs in existing checkers (`req_ids.sh`): 3,919 messages in 1,062 files of two open-source UVM testbenches, compared with a real parser: apart from the messages and the counting the code is the same. 35 messages in many styles of checks, simulated with all 625 combinations of their inputs: same errors, same order of statements | Checkers of a real project |

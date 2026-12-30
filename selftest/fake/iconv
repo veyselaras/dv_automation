@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# iconv of a small Rocky or RHEL installation: only the tables that are always there. Only used by selftest/run.sh.
+want=''; for a in "$@"; do
+  case "$want$a" in -f|-t) want=table: ; continue ;; table:UTF-8|table:UTF-16|table:CP1252|table:ISO-8859-1) ;; table:*) echo "iconv: conversion from '$a' is not supported" >&2; exit 1 ;; esac; want=''
+done
+for d in /usr/bin /bin /usr/local/bin; do [ -x "$d/iconv" ] && exec "$d/iconv" "$@"; done
+exit 127
