@@ -5,6 +5,8 @@
 #                             opencode.json and settings.sh. 1 model server, 2 folders of the design and the testbench,
 #                             3 commands for compile and simulation, 4 a trial. It looks for the answers itself: most of the time Enter is
 #                             enough. It can be run again at any time: what was answered before is offered again
+# setup.sh --paths <folder>.. the Makefile needs paths this terminal does not have, for example those of the VIPs: looks for them below these folders
+#                             and writes them into paths.mk
 # setup.sh --apply            takes over what /find-settings has found (code_drafts/settings.txt), one value after the other after your yes
 FROM=$PWD; case "${1:-}" in -*|'') P='' ;; *) P=$(cd "$1" 2>/dev/null && pwd) || { echo "ERROR: $1 does not exist" >&2; exit 1; } ;; esac
 . "$(dirname "$0")/common.sh"
@@ -35,8 +37,8 @@ set_value() {  # <name> <value> [guess]: a line of settings.sh, its comment stay
     END { if (!done) print h ENVIRON["V"] ENVIRON["Q"] }' settings.sh > "$tmp/s" && cat "$tmp/s" > settings.sh
   export "$1=$2"
 }
-cut_command() {  # <command of settings.sh>: splits it into $fix (variables that lead into this copy, see step 3) and $rest, without the cd in front
-  rest=$1; fix=''; case "$rest" in 'cd '*' && '*) rest=${rest#*&& } ;; esac
+cut_command() {  # <command of settings.sh>: splits it into $go (the cd in front), $fix (variables that lead into this copy, see step 3) and $rest
+  rest=$1; go=''; fix=''; case "$rest" in 'cd '*' && '*) go="${rest%%&& *}&& "; rest=${rest#*&& } ;; esac
   while case "$rest" in [A-Za-z_]*=/*' '*) case "${rest%%=*}" in *[!A-Za-z_0-9]*) false ;; *) case "${rest#*=}" in "$here"/*|"$here "*) true ;; *) false ;; esac ;; esac ;; *) false ;; esac; do fix="$fix${rest%% *} "; rest=${rest#* }; done
 }
 is_set() { ! grep -q "^$1=.*\[VERIFY\]" settings.sh; }      # <name>: has a person answered this already
@@ -69,6 +71,51 @@ if [ -n "$P" ] && [ "$P" != "$ROOT" ]; then
   cd "$P" && bash tools/setup.sh; exit      # no exec: the variables of the terminal are read from this process
 fi
 tmp=$(mktemp -d) || exit 1; trap 'rm -rf "${tmp:?}"' EXIT; here=$(pwd -P)
+
+# ------------------------------------------------- paths of the machine ----
+flow_files() {  # the files make reads for the compile, and the lists of files (-f) its commands name. stdin: dry_make
+  local d; d=$(printf '%s' "$COMPILE_CMD" | sed -n 's/^cd \([^ ]*\) && .*/\1/p'); d=${d:-.}
+  { printf '%s\n' "$d"/[Mm]akefile "$d"/GNUmakefile; tee "$tmp/says" | sed -n -E 's/^([^: ]+):[0-9]+: .*/\1/p' | sed "s|^\([^/]\)|$d/\1|"
+    tr ' \t"=' '\n\n\n\n' < "$tmp/says" | grep -E '\.f$' | sed "s|^\([^/]\)|$d/\1|"; } | sort -u | while IFS= read -r f; do [ -f "$f" ] && printf '%s\n' "$f"; done
+}
+behind() {  # <variable>: what stands behind it in these files (stdin), the longest first: /compile/uart.mk
+  tr '\n' '\0' | xargs -0 cat 2>/dev/null | N="$1" awk 'BEGIN { n = ENVIRON["N"]; form[1] = "$(" n ")"; form[2] = "${" n "}"; form[3] = "$" n }
+    { for (k = 1; k <= 3; k++) { t = $0; while ((i = index(t, form[k]))) { t = substr(t, i + length(form[k])); if (match(t, /^\/[A-Za-z0-9_.\/+-]+/)) { x = substr(t, 1, RLENGTH); sub(/\/+$/, "", x); if (!(x in seen)) { seen[x] = 1; print length(x) "\t" x } } } } }' | sort -rn | cut -f2-
+}
+find_paths() {  # <folder>...: writes the paths that are needed and that nobody sets into paths.mk, as far as they are found below the folders
+  local name s c n i again=1 tried=' '; missing=''
+  say 'Looking for the missing paths...'; find "$@" \( -name .svn -o -name .git \) -prune -o -print 2>/dev/null > "$tmp/index"
+  if [ ! -f paths.mk ]; then
+    { echo '# Paths of this machine: make reads this file before the Makefile. Written by tools/setup.sh --paths, can be changed by hand. Do not commit it'
+      team_env; printf '%s\n' "${E[@]}" | sed -n 's/^MAKEFILES=//p' | tr ' ' '\n' | grep . | sed 's/^/include /'; } > paths.mk
+  fi
+  for c in COMPILE_CMD RUN_CMD; do cut_command "${!c}"; case " $fix" in *' MAKEFILES='*) ;; *) set_value "$c" "$go${fix}MAKEFILES=$here/paths.mk $rest" mark ;; esac; done
+  while [ "$again" = 1 ]; do again=0
+    dry_make | flow_files > "$tmp/flow"
+    { nobody_sets < "$tmp/says"; grep -E '\.f$' "$tmp/flow" | tr '\n' '\0' | xargs -0 cat 2>/dev/null | grep -oE '[$][({]?[A-Za-z_][A-Za-z_0-9]*' | tr -d '${(' | while IFS= read -r name; do
+        team_env; printf '%s\n' "${E[@]}" | grep -q "^$name=" || grep -q "^export $name " paths.mk || printf '%s\n' "$name"; done; } | awk '!seen[$0]++' > "$tmp/names"
+    while IFS= read -r name <&4; do case "$tried" in *" $name "*) continue ;; esac
+      behind "$name" < "$tmp/flow" > "$tmp/behind"; [ -s "$tmp/behind" ] || continue      # no path behind it: an option and not a folder
+      tried="$tried$name "; : > "$tmp/places"
+      while IFS= read -r s; do S="$s" awk 'BEGIN { s = ENVIRON["S"]; l = length(s) } length($0) > l && substr($0, length($0) - l + 1) == s { print substr($0, 1, length($0) - l) }' "$tmp/index" > "$tmp/places"; [ ! -s "$tmp/places" ] || break; done < "$tmp/behind"
+      # the places with the most of what stands behind it. In front the one that has the name of the variable, then the newest version
+      while IFS= read -r c; do n=0; while IFS= read -r s; do [ ! -e "$c$s" ] || n=$((n + 1)); done < "$tmp/behind"; printf '%s\t%s\n' "$n" "$c"; done < "$tmp/places" |
+        N="$name" awk -F'\t' 'BEGIN { n = tolower(ENVIRON["N"]); sub(/_(path|home|dir|root|base|loc|location)$/, "", n) } { b = tolower($2); sub(/.*\//, "", b); print $1 "\t" (b == n || b == tolower(ENVIRON["N"]) ? 1 : 0) "\t" $2 }' |
+        sort -t"$(printf '\t')" -k1,1nr -k2,2nr -k3,3Vr | awk -F'\t' 'NR == 1 { max = $1 } $1 == max { print $3 }' > "$tmp/best"
+      n=$(wc -l < "$tmp/best"); [ "$n" -gt 0 ] || { missing="$missing$name $(head -1 "$tmp/behind")
+"; continue; }
+      if [ "$n" -gt 1 ]; then printf '\n'; say '%s is there more than once, with %s behind it:' "$name" "$(head -1 "$tmp/behind")"; head -20 "$tmp/best" | awk '{ printf "  %d  %s\n", NR, $0 }'; ask 1 'Which one? Type its number'; i=$(printf '%s' "$A" | tr -cd '0-9'); else i=1; fi
+      c=$(sed -n "${i:-1}p" "$tmp/best"); c=${c:-$(head -1 "$tmp/best")}; printf 'export %s = %s\n' "$name" "$c" >> paths.mk; printf '  %s = %s\n' "$name" "$c"; again=1
+    done 4< "$tmp/names"
+  done
+  [ -z "$missing" ] || { say 'Not found there (not every one of them has to be needed):'; printf '%s' "$missing" | awk '{ printf "  %s  ...%s\n", $1, $2 }'; }
+}
+if [ "${1:-}" = --paths ]; then shift
+  [ $# -gt 0 ] || die 'Usage: %s' 'tools/setup.sh --paths <folder with the VIPs>'
+  for d in "$@"; do [ -d "$FROM/$d" ] || [ -d "$d" ] || die '%s does not exist' "$d"; done
+  cd "$FROM" && set -- $(for d in "$@"; do (cd "$d" && pwd); done) && cd "$ROOT" || exit 1
+  find_paths "$@"; exec ./nightly.sh --dry-run
+fi
 
 if [ "${1:-}" = --apply ]; then
   f=code_drafts/settings.txt; [ -s "$f" ] || die 'there is no %s yet. In OpenCode: %s' "$f" '/find-settings'
@@ -247,11 +294,18 @@ if [ -s "$tmp/elsewhere" ]; then
   printf '\n'; say 'Variables of this terminal that lead to another copy of the project:'; awk -F'\t' '{ printf "  %s  %s\n", $1, $2 }' "$tmp/elsewhere"
   if yes_no 'As they are, that copy would be compiled and not this one. Shall they lead to this one? [Enter: yes, n: no]'; then keep="$keep$(awk -F'\t' '{ printf "%s=%s ", $1, $3 }' "$tmp/elsewhere")"; fi
 fi
-go=''; [ "$dir" = . ] || go="cd $dir && "; set_value COMPILE_CMD "$go$keep$compile"; set_value RUN_CMD "$go$keep$run" "$guess"
+go=''; [ "$dir" = . ] || go="cd $dir && "
+set_value COMPILE_CMD "$go$keep$compile"; set_value RUN_CMD "$go$keep$run" "$guess"
 
 # ---------------------------------------------------------------- 4 trial ----
 title '4/4 Trial: model, permissions, compile'
-ok=0; if yes_no 'It compiles your project once and takes as long as that takes. Start? [Enter: yes, n: no]'; then ./nightly.sh --dry-run < /dev/null; grep -q -x 'DRY RUN OK' log/summary.txt && ok=1; fi
+ok=0; if yes_no 'It compiles your project once and takes as long as that takes. Start? [Enter: yes, n: no]'; then
+  missing=''; while :; do ./nightly.sh --dry-run < /dev/null; if grep -q -x 'DRY RUN OK' log/summary.txt; then ok=1; break; fi
+    [ -n "$missing" ] || grep -q '^variables' log/missing_here.txt 2>/dev/null || grep -a -q -E 'Failed to open|Cannot open|No such file' log/last_compile.log 2>/dev/null || break
+    ask '' 'Files are missing, for example those of a VIP. In which folder are they (several: with a space between them)? The paths are looked for there. Enter: stop here'
+    set -- $(printf '%s' "$A" | sed -E "s#(^| )~/#\\1$HOME/#g"); [ $# -gt 0 ] && find "$@" -maxdepth 0 > /dev/null 2>&1 || break; find_paths "$@"
+  done
+fi
 printf '\n'
 if [ "$ok" = 1 ]; then say 'Done. Next: open this folder as a project in OpenCode or OpenChamber and type %s. It finds the remaining values. Then here: %s' '/find-settings' 'tools/setup.sh --apply'
 else say 'To repeat the trial: %s. To answer the questions again: %s' './nightly.sh --dry-run' 'tools/setup.sh'; fi

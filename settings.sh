@@ -57,6 +57,8 @@ AI_RETRY_WAIT=300       # seconds between attempts
 NIGHT_LIMIT=10          # new tests per night
 QUEUE_LIMIT=15          # no new test is written while this many tests wait in review
 STOP_AT=''              # e.g. '07:00': no new test is started after this time
+MIN_FREE_MB=2000        # the night stops when less is free on the disk of the project: a full disk leaves damaged files. In a virtual machine look at the disk
+                        # of the host, too: its file grows there
 
 # --- If OpenCode is outside the VM ------------------------------------------
 VM_SSH=''               # e.g. 'dv@192.168.56.10'. If empty, commands run on this machine (recommended)

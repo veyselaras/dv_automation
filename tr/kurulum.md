@@ -13,7 +13,9 @@ bash ~/dv_automation/tools/setup.sh .      # projeye kurar, sonra ayarları tek 
 
 `setup.sh` dört şey sorar: model sunucusu (bu makinedeki OpenCode ayarından kendisi bulur), tasarım ve testbench klasörleri (tasarım AI'a kapanır, **listeyi okumadan Enter'a basma**), testi başlattığın klasör ile komut, son olarak bir deneme derlemesi. Cevapları `opencode.json` ve `settings.sh` dosyalarına yazar. İstediğin zaman yeniden çalıştırabilirsin, eski cevapların hazır gelir. Klasör yazmadan başlatırsan bulduğu projeleri listeler, numarasını seçersin.
 
-**Testlerinin çalıştığı terminalde başlat** (projeyi çeken komuttan sonra). Makefile'ın istediği bir değişken ya da komut o terminalde yoksa prova adını söyler. Prova bir kez geçince terminalin değişkenleri `.dv_env` dosyasında saklanır, sonra başka terminalde, gece ve OpenChamber'da da derlenir. Bu dosyayı SVN'e koyma: şifre içermez ama senin makinene özel.
+**Testlerinin çalıştığı terminalde başlat** (projeyi çeken komuttan sonra). Makefile'ın istediği bir değişken ya da komut o terminalde yoksa prova adını söyler, eksik dosyaların klasörünü sorar (örneğin VIP'lerin durduğu yer). Klasörü yazarsın, eksik yolları kendisi bulup `paths.mk` dosyasına yazar. Sonradan aynısı: `tools/setup.sh --paths <klasör>`. Prova bir kez geçince terminalin değişkenleri `.dv_env` dosyasında saklanır, sonra başka terminalde, gece ve OpenChamber'da da derlenir. Bu dosyayı ve `paths.mk` dosyasını SVN'e koyma, senin makinene özeller.
+
+Sanal makinede çalışıyorsan ana bilgisayarın diskine de bak: VM'in disk dosyası orada büyür, o disk dolunca VM durur ve açık dosyalar bozulabilir. En az 20 GB boş yer bırak. Script'ler VM'in kendi diskinde 2 GB'tan az yer kalınca durur (`settings.sh`: `MIN_FREE_MB`), ana bilgisayarın diskini göremezler.
 
 Sonra:
 
@@ -185,7 +187,7 @@ tools/lock.sh "subscriber status_sub" "trial" tb/demo_env.svh
 
 | Denendi | Denenmedi |
 | --- | --- |
-| Script'ler: sahte log ve sahte modelle 417 kontrol (bash 4.4, 5.1 ve 5.2; gawk 4.1, 5.1 ve 5.2, mawk, busybox awk). Rocky Linux 8 ve 9 yaşındaki grep, sed, find ve coreutils ile de aynı sonuç | Senin Makefile'ın, Questa 2020.1 ve 2025, gerçek Questa log'u |
+| Script'ler: sahte log ve sahte modelle 424 kontrol (bash 4.4, 5.1 ve 5.2; gawk 4.1, 5.1 ve 5.2, mawk, busybox awk). Rocky Linux 8 ve 9 yaşındaki grep, sed, find ve coreutils ile de aynı sonuç | Senin Makefile'ın, Questa 2020.1 ve 2025, gerçek Questa log'u |
 | CSV okuma: 144 uydurma dosya Python'un okuyucusuyla karşılaştırıldı; 68 farklı ID yazımı (aralık, kısaltma, yazım hatası); 3000 requirement ve 6000 VP satırı | Senin RS ve VP dosyaların |
 | SV dosyaları ve örnek testler: UVM 2020 ile gerçek simülasyon (Verilator), UVM 1.1d ve 1.2 ile hatasız derleme (slang) | QVIP bağlantısı, bash 4.2 ve 4.3, Rocky Linux'un kendisi |
 | Checker sınaması, gerçek simülasyonla: örnek projenin scoreboard'u ve subscriber'ı 8 durumun 8'ini geçti. Bilerek bozduğum üç subscriber kaldı (üst limit geniş; maskelenmiş byte ve unutulmuş süre; yanlış sabit) | QVIP'nin kendi transaction'ını alan checker |

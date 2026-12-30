@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Fake make: prints a log in the format of Questa. Only used by selftest/run.sh.
+for f in ${MAKEFILES:-}; do while read -r a n b v; do case "$a" in export) export "$n=$v" ;; include) echo "read: $n" ;; esac; done < "$f"; done
 if grep -q 'include $(VIP_HOME)' Makefile 2>/dev/null && [ -z "${VIP_HOME:-}" ]; then      # a variable of the terminal is missing
   case " $* " in *' --warn-undefined-variables '*) echo "Makefile:3: warning: undefined variable 'VIP_HOME'"; echo "Makefile:9: warning: undefined variable 'TESTNAME'" ;; esac
   printf '%s\n' 'make: qverify: Command not found' 'Makefile:3: /compile/vip.mk: No such file or directory' "make: *** No rule to make target '/compile/vip.mk'.  Stop."; exit 2

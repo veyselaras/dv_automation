@@ -49,6 +49,8 @@ if [ "$RERUN" = 0 ]; then
   oc_ready test-writer || { note 'STOPPED: %s' "$(both "$L_REASON" "$L_REASON_UI")"; exit 1; }
   note 'opencode %s, the model answers' "$(oc_version)"
 fi
+disk_full() { local f; f=$(df -Pk . 2>/dev/null | awk 'NR == 2 { print int($4 / 1024) }'); [ -n "$f" ] && [ "$f" -lt "${MIN_FREE_MB:-2000}" ] && note 'STOPPED: only %s MB are free on the disk (settings.sh: MIN_FREE_MB)' "$f"; }
+disk_full && exit 1
 write_list
 ./compile.sh > log/env_compile.txt || { note 'STOPPED: the environment does not compile even without a generated test'; note_file log/env_compile.txt; missing_here > log/missing_here.txt
   while read -r kind names; do if [ "$kind" = commands ]; then note 'Commands that are not known in this terminal: %s' "$names"; else note 'Variables that the Makefile uses and that are not set in this terminal: %s' "$names"; fi; done < log/missing_here.txt
@@ -191,6 +193,7 @@ for tc in "$@"; do
     queue=$(ls tc/review/*.yaml 2>/dev/null | wc -l)
     [ "$queue" -lt "$QUEUE_LIMIT" ] || { note '%s tests wait in review (QUEUE_LIMIT=%s), review them first' "$queue" "$QUEUE_LIMIT"; break; }
   fi
+  if disk_full; then break; fi
   if [ "$stop_time" -gt 0 ] && [ "$(date +%s)" -ge "$stop_time" ]; then note 'it is %s, the rest stays where it is' "$STOP_AT"; break; fi
   process "$tc"
 done

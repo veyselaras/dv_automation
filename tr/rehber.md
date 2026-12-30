@@ -223,7 +223,9 @@ Script’lerin, testbench ortak katmanının ve AI’ın dosyaya yazdığı her 
 
 `setup.sh` çoğu cevabı kendisi bulur, Enter yeter. Tek istisna klasör listesi, onu okumadan geçme: “Testbench” altında kalan bir tasarım klasörünü AI okuyabilir.
 
-`setup.sh` komutunu testlerinin çalıştığı terminalde başlat, projeyi çeken komuttan sonra. Makefile’ın istediği bir değişken ya da komut o terminalde yoksa prova adını söyler. Prova bir kez geçince değişkenler `.dv_env` dosyasında saklanır; sonra başka terminalde, gece ve OpenChamber’da da derlenir. Bu dosyayı SVN’e koyma.
+`setup.sh` komutunu testlerinin çalıştığı terminalde başlat, projeyi çeken komuttan sonra. Makefile’ın istediği bir değişken ya da dosya eksikse prova adını söyler ve klasörünü sorar (örneğin VIP’lerin durduğu yer); eksik yolları kendisi bulup `paths.mk` dosyasına yazar. Prova bir kez geçince terminalin değişkenleri `.dv_env` dosyasında saklanır; sonra başka terminalde, gece ve OpenChamber’da da derlenir. Bu iki dosyayı SVN’e koyma.
+
+Sanal makinede ana bilgisayarın diskinde de en az 20 GB boş yer bırak. VM’in disk dosyası orada büyür; o disk dolunca VM durur, açık dosyalar bozulabilir.
 
 Paketi güncellemek için `git -C ~/dv_automation pull`, sonra 3. satırdaki komutu tekrar çalıştır. Ayarların ve kendi değiştirdiğin dosyalar kalır, gerisi yenilenir.
 
@@ -376,7 +378,7 @@ VM’in içine al: derleme, dosyalar ve izinler aynı makinede olur, SSH ve payl
 
 VM’in Linux sürümü eski olsa da OpenCode çalışmalı: 2.6.7 sürümü [RHEL 7 çekirdeği ve glibc 2.17 ile yetinen](https://bun.sh/docs/installation) Bun 1.4.4 ile derlenmiş. RHEL 7’de denemedim, `opencode --version` cevap veriyorsa sorun yok.
 
-Rocky Linux için ayrı bir ayar yok. Eksik olabilecek paketler: `sudo dnf install subversion tmux unzip poppler-utils`. Script’ler Rocky 8 ve 9 ile aynı yaştaki bash, gawk ve GNU araçlarıyla 417 kontrolün hepsini geçti; Rocky’nin kendisinde denemedim.
+Rocky Linux için ayrı bir ayar yok. Eksik olabilecek paketler: `sudo dnf install subversion tmux unzip poppler-utils`. Script’ler Rocky 8 ve 9 ile aynı yaştaki bash, gawk ve GNU araçlarıyla 424 kontrolün hepsini geçti; Rocky’nin kendisinde denemedim.
 
 ```bash
 # İnternetli makinede: tek dosyalık program, yaklaşık 130 MB

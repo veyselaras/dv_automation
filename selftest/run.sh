@@ -21,7 +21,7 @@ REQ2='The counter shall expire after 10 cycles (T = 25 °C).'; [ "$TR" = 1 ] && 
 new_project() {  # <folder>
   cp -r "$PKG/example_project" "$1"; bash "$PKG/tools/install.sh" "$1" > "$G/install.txt" 2>&1 || { cat "$G/install.txt"; exit 1; }
   cd "$1" || exit 1
-  sed -i -e "s/^AI_RETRY_WAIT=.*/AI_RETRY_WAIT=0/" -e "s/^AI_RETRIES=.*/AI_RETRIES=2/" -e "s/^PERSON=.*/PERSON='$WHO'/" -e "s/^NIGHT_LIMIT=.*/NIGHT_LIMIT=50/" -e "s|^MODEL=.*|MODEL='fake/model'|" settings.sh
+  sed -i -e "s/^AI_RETRY_WAIT=.*/AI_RETRY_WAIT=0/" -e "s/^AI_RETRIES=.*/AI_RETRIES=2/" -e "s/^PERSON=.*/PERSON='$WHO'/" -e "s/^NIGHT_LIMIT=.*/NIGHT_LIMIT=50/" -e "s/^MIN_FREE_MB=[0-9]*/MIN_FREE_MB=1/" -e "s|^MODEL=.*|MODEL='fake/model'|" settings.sh
   sed 's/MODEL-SERVER/127.0.0.1/' opencode.example.json > opencode.json
 }
 P="$G/project"; new_project "$P"
@@ -403,7 +403,11 @@ mkdir A/later; echo 'module l; endmodule' > A/later/l.v; sed -i "s|^RTL_DIRS='A/
 echo 'include $(VIP_HOME)/compile/vip.mk' >> A/B/mak/sim.mk; ./nightly.sh --dry-run > "$G/last" 2>&1; has "$G/last" 'not known in this terminal: qverify$' "the environment does not compile: names the command that is not there"; has "$G/last" 'not set in this terminal: VIP_HOME$' "and the variable, but not that of the test"
 VIP_HOME="$G" MY_TOKEN=abc ./nightly.sh --dry-run > "$G/last" 2>&1; has "$G/last" '^DRY RUN OK' "compiled in the right terminal"; ./nightly.sh --dry-run > "$G/last" 2>&1; has "$G/last" '^DRY RUN OK' "after that in any other"
 if tr '\0' '\n' < .dv_env | grep -q 'MY_TOKEN' || [ "$(stat -c %a .dv_env)" != 600 ]; then bad "secrets are not kept, and nobody else can read the file"; else ok "secrets are not kept, and nobody else can read the file"; fi; has .opencode/agents/drafter.md 'read, resource: ".dv_env", effect: deny' "nor the agents"
-printf "COMPILE_CMD='cd A/B/sim/rundir && make other'\n" > code_drafts/settings.txt; answers '\n' tools/setup.sh --apply; has settings.sh "^COMPILE_CMD='cd A/B/sim/rundir && MAK=[^ ]*/nested/A/B/mak PRJ=[^ ]*/nested make other'" "--apply: a new command keeps the variables that lead into this copy"
+mkdir -p "$G"/vips/{vip_home,vip_old}/compile "$G/none"; touch "$G"/vips/{vip_home,vip_old}/compile/vip.mk; rm -f .dv_env; echo '# mine' > "$G/my.mk"; answers '' tools/setup.sh --paths "$G/none"; has "$G/last" '^  VIP_HOME  \.\.\./compile/vip.mk$' "--paths: names what is not below the folder"; rm -f paths.mk
+sed -i 's/^MIN_FREE_MB=[0-9]*/MIN_FREE_MB=999999999/' settings.sh; ./nightly.sh --dry-run > "$G/last" 2>&1; has "$G/last" 'STOPPED: only [0-9]+ MB are free on the disk' "a disk that is nearly full: does not start"; sed -i 's/^MIN_FREE_MB=[0-9]*/MIN_FREE_MB=1/' settings.sh
+MAKEFILES="$G/my.mk" answers '\n' tools/setup.sh --paths "$G/vips"; has "$G/last" '^  1  .*/vips/vip_home$' "--paths: two places fit, the one with the name of the variable comes first"; has paths.mk "^export VIP_HOME = .*/vips/vip_home$" "written into a file that make reads"
+has paths.mk "^include .*/my.mk$" "together with the one of the terminal"; has settings.sh "^RUN_CMD='cd A/B/sim/rundir && [^']*MAKEFILES=[^ ]*/nested/paths.mk make" "the commands name it, so every terminal has it"; has "$G/last" '^DRY RUN OK' "and now it compiles"
+printf "COMPILE_CMD='cd A/B/sim/rundir && make other'\n" > code_drafts/settings.txt; answers '\n' tools/setup.sh --apply; has settings.sh "^COMPILE_CMD='cd A/B/sim/rundir && MAK=[^ ]*/nested/A/B/mak PRJ=[^ ]*/nested MAKEFILES=[^ ]*/paths.mk make other'" "--apply: a new command keeps the variables that lead into this copy"
 
 cd "$G/vp" || exit 1
 echo "== Nothing goes to a model outside"
