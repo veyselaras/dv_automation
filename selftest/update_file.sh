@@ -5,7 +5,7 @@
 from=${1:-}; . "$(dirname "$0")/../tools/common.sh"
 git rev-parse "${from:-none}" > /dev/null 2>&1 || die 'Usage: %s' 'bash selftest/update_file.sh <commit the other machine has>'
 o=dist/dv_update.sh; mkdir -p dist; msg() { local_text "$1" | sed "s/'/'\\\\''/g"; }
-git diff --cached --name-only --diff-filter=AM "$from" | grep -v -E '^(selftest|example_project|dist)/|^README.md$|^\.git|^tr/(rehber|kurulum)\.md$' > "$o.list"
+git diff --cached --name-only --diff-filter=AM "$from" | grep -v -E '^(selftest|example_project|dist)/|^README.md$|^\.git|^tr/.*\.md$' > "$o.list"
 { cat <<E1
 #!/usr/bin/env bash
 case "\$(head -1 "\$0")" in *\$'\\r') sed 's/\\r\$//' "\$0" > "\$0.lf" && exec bash "\$0.lf" "\$@" ;; esac # it went through Windows
