@@ -77,7 +77,7 @@ esac
 put() {  # <file>: corrects line ends (if the package went through Windows), does not overwrite
   mkdir -p "$(dirname "$P/$1")"; sed 's/\r$//' "$1" > "$P/$1.install"
   if [ ! -e "$P/$1" ]; then mv "$P/$1.install" "$P/$1"; n=$((n + 1))
-  elif cmp -s "$P/$1.install" "$P/$1"; then rm -f "$P/$1.install"
+  elif cmp -s "$P/$1.install" "$P/$1" || [ "$(file_sum "$P/$1.install" "$1")" = "$(file_sum "$P/$1" "$1")" ]; then rm -f "$P/$1.install"
   elif [ "$1" = settings.sh ] && grep -q '^RTL_DIRS=' "$P/$1"; then      # the answers of the project stay, only lines that are new are added
     while IFS= read -r l; do grep -q "^${l%%=*}=" "$P/$1" || { printf '%s\n' "$l" >> "$P/$1"; say 'new setting in settings.sh: %s' "${l%%=*}"; }; done < <(grep -E '^[A-Z_]+=' "$P/$1.install"); rm -f "$P/$1.install"
   elif ours "$1"; then mv "$P/$1.install" "$P/$1"; updated=$((updated + 1))

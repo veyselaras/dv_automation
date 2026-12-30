@@ -407,6 +407,10 @@ The permissions of the agents were out of date (RTL_DIRS, VIP_DIRS or a link to 
 closed as well, because they lead there:%s	oraya giden şu linkler de kapatıldı:%s
 WARNING: the variable %s of this terminal leads to another copy of the project: %s. If your Makefile uses it, that copy is compiled and not this one. Close this with n and type:	UYARI: bu terminaldeki %s değişkeni projenin başka bir kopyasını gösteriyor: %s. Makefile onu kullanıyorsa bu klasör değil o kopya derlenir. Birazdan h yazıp çık, sonra şunu yaz:
 new setting in settings.sh: %s	settings.sh'e yeni ayar eklendi: %s
+Projects on this machine:	Bu makinedeki projeler:
+Which one? Type its number, or the path of another project: its top folder, with the design and the tests in it	Hangisi? Numarasını yaz. Başka bir projeyse yolunu yaz: en üst klasör, tasarım da testler de içinde olmalı
+Path of your project: its top folder, with the design and the tests in it	Projenin yolunu yaz: en üst klasör, tasarım da testler de içinde olmalı
+%s is this package and not your project	%s bu paketin kendisi, senin projen değil
 n no	h hayır hayir n no
 1/4 Model server	1/4 Model sunucusu
 2/4 Folders of the design and the testbench	2/4 Tasarım ve testbench klasörleri

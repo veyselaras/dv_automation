@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# setup.sh <project folder>   from the package: installs it into the project, or updates it there, then goes on as below
+# setup.sh <project folder>   from the package: installs it into the project, or updates it there, then goes on as below. Without a folder it asks
+#                             which project is meant
 # setup.sh                    inside the project: asks for what the automation has to know, one question after the other, and writes
 #                             opencode.json and settings.sh. 1 model server, 2 folders of the design and the testbench,
 #                             3 commands for compile and simulation, 4 a trial. It looks for the answers itself: most of the time Enter is
 #                             enough. It can be run again at any time: what was answered before is offered again
 # setup.sh --apply            takes over what /find-settings has found (code_drafts/settings.txt), one value after the other after your yes
-case "${1:-}" in -*|'') P='' ;; *) P=$(cd "$1" 2>/dev/null && pwd) || { echo "ERROR: $1 does not exist" >&2; exit 1; } ;; esac
+FROM=$PWD; case "${1:-}" in -*|'') P='' ;; *) P=$(cd "$1" 2>/dev/null && pwd) || { echo "ERROR: $1 does not exist" >&2; exit 1; } ;; esac
 . "$(dirname "$0")/common.sh"
 by_person
 
@@ -37,6 +38,22 @@ set_value() {  # <name> <value> [guess]: a line of settings.sh, its comment stay
 is_set() { ! grep -q "^$1=.*\[VERIFY\]" settings.sh; }      # <name>: has a person answered this already
 HDL=(-name '*.sv' -o -name '*.svh' -o -name '*.v' -o -name '*.vh' -o -name '*.vhd' -o -name '*.vhdl' -o -name '*.sva')
 
+projects() {  # top folders of the projects that have the automation: the one we stand in first. If there is none, the folder we stand in
+  { d=$FROM; while [ "$d" != / ]; do printf '%s\n' "$d"; d=$(dirname "$d"); done
+    find "$HOME" -maxdepth 6 \( -name '.?*' -o -name node_modules -o -name work \) -prune -o -path '*/tools/install.sh' -print 2>/dev/null | sed 's|/tools/install.sh$||' | sort
+  } | while IFS= read -r d; do [ -f "$d/nightly.sh" ] && [ -f "$d/tools/install.sh" ] && [ ! -d "$d/selftest" ] && printf '%s\n' "$d"; done | awk '!seen[$0]++' | grep . && return
+  [ "$FROM" = "$HOME" ] || [ -d "$FROM/selftest" ] || [ -z "$(find "$FROM" -maxdepth 8 -type f \( "${HDL[@]}" \) -print -quit 2>/dev/null)" ] || printf '%s\n' "$FROM"
+}
+if [ -d selftest ] && { [ -z "$P" ] || [ "$P" = "$ROOT" ]; }; then      # this is the package and no project was named
+  list=$(projects)
+  if [ -n "$list" ]; then say 'Projects on this machine:'; printf '%s\n' "$list" | awk '{ printf "  %d  %s\n", NR, $0 }'
+    ask 1 'Which one? Type its number, or the path of another project: its top folder, with the design and the tests in it'
+    case "$A" in *[!0-9]*) ;; *) A=$(printf '%s\n' "$list" | sed -n "${A}p") ;; esac
+  else ask '' 'Path of your project: its top folder, with the design and the tests in it'; fi
+  case "$A" in '~'/*) A=$HOME/${A#??} ;; esac
+  P=$(cd "$FROM" && cd "${A:-/nothing}" 2>/dev/null && pwd) || die '%s does not exist' "${A:--}"
+  [ ! -d "$P/selftest" ] || die '%s is this package and not your project' "$P"
+fi
 if [ -n "$P" ] && [ "$P" != "$ROOT" ]; then
   if [ ! -f "$P/tools/common.sh" ]; then      # a folder inside a project that has it already?
     d=$P; while [ "$d" != / ]; do d=$(dirname "$d"); if [ -f "$d/tools/common.sh" ] && [ ! -d "$d/selftest" ]; then if yes_no 'The automation is already installed in %s. Go on there? [Enter: yes, n: no]' "$d"; then P=$d; fi; break; fi; done
@@ -47,7 +64,6 @@ if [ -n "$P" ] && [ "$P" != "$ROOT" ]; then
   SETUP=1 bash tools/install.sh "$P" < /dev/null || exit 1
   cd "$P" && bash tools/setup.sh; exit      # no exec: the variables of the terminal are read from this process
 fi
-[ ! -d selftest ] || die 'Usage: %s' 'bash tools/setup.sh <top folder of your project>'
 tmp=$(mktemp -d) || exit 1; trap 'rm -rf "${tmp:?}"' EXIT
 
 if [ "${1:-}" = --apply ]; then
