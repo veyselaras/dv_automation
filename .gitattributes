@@ -1,0 +1,2 @@
+# The scripts run on Linux: a checkout must not change the line ends, also not on Windows (core.autocrlf)
+* -text
