@@ -30,6 +30,9 @@ die() {
   printf -- "$p: $f\n" "$@" >&2; exit 1
 }
 now()    { date '+%Y-%m-%d %H:%M:%S'; }
+by_person() {  # in front of everything that is recorded as the decision of a person. OpenCode sets this variable in the shell of a model
+  [ -z "${OPENCODE_SESSION_ID:-}" ] || die 'a person decides this, not a model. Run it in your own terminal'
+}
 person() { printf '%s' "${PERSON:-${USER:-$(id -un)}}"; }
 project_name() { printf '%s' "${PROJECT:-$(basename "$ROOT")}" | tr -c 'A-Za-z0-9_.-' '_' | tr -s '_'; }      # name of this project in the library
 

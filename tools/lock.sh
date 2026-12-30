@@ -22,6 +22,7 @@ if [ "${1:-}" = --check ]; then
 fi
 
 untested=0; [ "${1:-}" != --untested ] || { untested=1; shift; }
+by_person
 [ $# -ge 3 ] || die 'Usage: %s' 'tools/lock.sh [--untested] "<checker>" "<evidence note in English>" <file...>'
 name=$(printf '%s' "$1" | one_line); evidence=$2; shift 2
 printf '%s' "$name" | grep -q -x -E 'common|(scoreboard|sva|subscriber) [A-Za-z0-9_]+' || die "invalid checker '%s'. Use: common, scoreboard <name>, sva <name>, subscriber <name>" "$name"

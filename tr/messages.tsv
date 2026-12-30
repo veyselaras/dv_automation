@@ -342,6 +342,7 @@ not the subject of this test case	bu test case'in konusu değil
 Requirements that no log checks: %s: %s	Hiçbir log'da kontrol edilmeyen requirement: %s: %s
 Logs that do not name any requirement: %s, for example:%s. To put the IDs into the messages of a checker, in OpenCode: %s	İçinde hiç Req ID geçmeyen log: %s, örnek:%s. Checker'ın mesajlarına ID eklemek için OpenCode'da: %s
 Failed check of %s: %s	%s için kalan kontrol: %s
+a person decides this, not a model. Run it in your own terminal	buna model değil insan karar verir. Kendi terminalinde çalıştır
   its tasks are not in this project yet. In OpenCode: %s	  gereken task'lar bu projede henüz yok. OpenCode'da: %s
 %s is there already	%s zaten var
 %s: used in %s accepted test(s), %s rejected	%s: kabul edilen %s testte kullanıldı, %s test reddedildi

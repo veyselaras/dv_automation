@@ -2,6 +2,7 @@
 # independent.sh <tc> <reviewer> "<review record no. / note>": records the result of the independent review -> done
 #   The reviewer cannot be the person who approved or accepted the test. If the review rejects the test, use ./reject.sh.
 . "$(dirname "$0")/common.sh"
+by_person
 [ $# -eq 3 ] && [ -n "$2" ] && [ -n "$3" ] || die 'Usage: %s' 'tools/independent.sh <tc> <reviewer> "<review record no.>"'
 need_english "$3"
 tc=$(tc_name "$1"); state=$(tc_find "$tc") || exit 1

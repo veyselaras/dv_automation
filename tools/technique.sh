@@ -145,7 +145,7 @@ case "$cmd" in
 show) t=$(plain_name "${1:-}"); there_is "$t"; for_model; cat "$M/$t.md"; experience "$t"; exit 0 ;;
 
 approve)
-  if [ $# -gt 0 ]; then set -- "$D/$(plain_name "$1").md"; else set -- "$D"/*.md; fi
+  by_person; if [ $# -gt 0 ]; then set -- "$D/$(plain_name "$1").md"; else set -- "$D"/*.md; fi
   [ -f "$1" ] || die 'there is nothing to approve: %s does not exist. The AI writes it with %s' "$1" '/learn'
   bad=0
   for f in "$@"; do
@@ -174,7 +174,7 @@ edit)
   say 'Change it, then: %s' "tools/technique.sh approve $t"; printf '%s\n' "$D/$t.md"; exit 0 ;;
 
 forget)
-  t=$(plain_name "${1:-}"); there_is "$t"; [ -n "${2:-}" ] || die 'Usage: %s' 'tools/technique.sh forget <name> "<reason in English>"'; need_english "$2"
+  by_person; t=$(plain_name "${1:-}"); there_is "$t"; [ -n "${2:-}" ] || die 'Usage: %s' 'tools/technique.sh forget <name> "<reason in English>"'; need_english "$2"
   gone="$M/removed/$t.$(date +%Y%m%d_%H%M%S).md"; mkdir -p "$M/removed"; mv "$M/$t.md" "$gone" || die '%s cannot be written' "$M"
   printf '\n## Removed\n%s, %s: %s\n' "$(now)" "$(person)" "$2" >> "$gone"; sync; say 'The AI does not use %s any more. It was kept: %s' "$t" "$gone"; exit 0 ;;
 

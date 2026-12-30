@@ -100,13 +100,20 @@ Rocky Linux or RHEL: `sudo dnf install subversion tmux unzip poppler-utils`, eve
 
 `vip_text/` holds the text of the vendor documents: keep it inside and do not commit it.
 
-OpenCode V2 is needed: V1 ignores the permission files, the scripts do not start with it. `opencode.example.json` is a configuration that the check above accepts.
+OpenCode V2 is needed: V1 ignores the permission files, the scripts do not start with it. `opencode.example.json` is a configuration that the check above accepts. It also makes `drafter` the default agent: a message without a command goes to an agent that cannot read the RTL and writes only below `code_drafts/`, not to `build`, which may do everything. Scripts that record the decision of a person (approve, accept, reject, lock and so on) refuse to run in the shell of a model, whichever agent it is.
+
+OpenChamber, a browser interface for OpenCode, uses the same commands, agents and permissions. Four things to set:
+
+- Settings > About: the version of OpenCode it uses must be 2.x. It can bring its own one, which is not the one in the shell.
+- Settings > General > OpenChamber Tools: all off. Otherwise about 5,700 characters of its own instructions go to the model with each request, as much as the prompt of an agent here.
+- Start it with `OPENCHAMBER_ENTERPRISE_MODE=1`: no tunnel, no relay, no access from the network.
+- Start each chat inside the project. A chat without a project does not use the project's `opencode.json`, so another model may be the default there.
 
 ## What was tried and what was not
 
 | Tried | Not tried |
 | --- | --- |
-| Scripts: 344 checks with a fake log and a fake model (bash 4.4, 5.1 and 5.2; gawk 4.1, 5.1 and 5.2, mawk, busybox awk; grep, sed, find and coreutils of the age of Rocky Linux 8 and 9) | Questa, a real Questa log, the Makefile of a real project, bash 4.2 and 4.3, Rocky Linux itself |
+| Scripts: 354 checks with a fake log and a fake model (bash 4.4, 5.1 and 5.2; gawk 4.1, 5.1 and 5.2, mawk, busybox awk; grep, sed, find and coreutils of the age of Rocky Linux 8 and 9) | Questa, a real Questa log, the Makefile of a real project, bash 4.2 and 4.3, Rocky Linux itself |
 | Common layer and example tests: simulated with UVM 2020 (Verilator), compiled without errors with UVM 1.1d and 1.2 (slang) | Connection to a commercial VIP |
 | Test of a checker, real simulation: the scoreboard and the subscriber of the example pass 8 of 8 cases each. Three subscribers that were broken on purpose fail (upper limit too wide; a masked byte and a forgotten duration; a wrong constant) | A checker that takes the item of a commercial VIP |
 | Requirement IDs in existing checkers (`req_ids.sh`): 3,919 messages in 1,062 files of two open-source UVM testbenches, compared with a real parser: apart from the messages and the counting the code is the same. 35 messages in many styles of checks, simulated with all 625 combinations of their inputs: same errors, same order of statements | Checkers of a real project |
@@ -117,5 +124,5 @@ OpenCode V2 is needed: V1 ignores the permission files, the scripts do not start
 | Techniques: the flag for the end of a packet from the template, in real simulation (6 of 6 waits end with the last byte, also after a reset in the middle of a packet; a packet that never comes is an error). Two tests with it, from the test case to the acceptance, with OpenCode 2.6.7, a scripted model and real simulation | Which technique the real model chooses, cards written from real code |
 | `scan_vip.sh`: compared with a real parser on the 328 classes of the UVM library | A real VIP folder, encrypted files |
 | Reading of lists: 144 generated files compared with a reference parser, 68 kinds of requirement cells (ranges, short forms, typing mistakes), 3000 requirements with 6000 VP rows | A real RS and VP |
-| Permissions of the agents and the commands: OpenCode 2.6.7 with a fake model server | Quality of the answers of the real model |
+| Permissions of the agents and the commands: OpenCode 2.6.7 with a fake model server, also in the browser with OpenChamber 2.12.1 | Quality of the answers of the real model |
 | Language check: no false alarm in 425,000 lines of open-source SystemVerilog | Other languages than Turkish |

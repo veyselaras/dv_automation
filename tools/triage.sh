@@ -71,7 +71,7 @@ show() {  # the groups on the screen, and as a list
 
 case "${1:-}" in
 decide)
-  [ $# -eq 4 ] || die 'Usage: %s' "tools/triage.sh decide <G1 or test> <${CLASSES// /|}> \"<note in English>\""
+  by_person; [ $# -eq 4 ] || die 'Usage: %s' "tools/triage.sh decide <G1 or test> <${CLASSES// /|}> \"<note in English>\""
   case " $CLASSES " in *" $3 "*) ;; *) die "unknown class '%s'. One of: %s" "$3" "$CLASSES" ;; esac
   [ -n "${4// /}" ] || die 'the evidence note cannot be empty'
   need_english "$4"; [ -s "$LIST_OF_GROUPS" ] || die '%s does not exist' "$LIST_OF_GROUPS"

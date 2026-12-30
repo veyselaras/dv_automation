@@ -3,6 +3,7 @@
 #   Refuses if the checklist is not complete, if the test or the test case changed after the packet, if sections 1-7 were
 #   edited, or if the packet has text that is not in English. minutes: time spent on the review (optional, for the weekly figures).
 . "$(dirname "$0")/tools/common.sh"
+by_person
 [ $# -ge 1 ] || die 'Usage: %s' './accept.sh <tc> [minutes]'
 tc=$(tc_name "$1"); state=$(tc_find "$tc") || exit 1
 [ "$state" = review ] || die '%s is not in review (%s)' "$tc" "$state"

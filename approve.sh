@@ -2,6 +2,7 @@
 # approve.sh <tc>: shows the requirement and the expected result side by side, a person approves.
 #   Does not approve while there is an open question. If the checker is locked -> approved, otherwise -> waiting_checker
 . "$(dirname "$0")/tools/common.sh"
+by_person
 [ $# -eq 1 ] || die 'Usage: %s' './approve.sh <tc>'
 tc=$(tc_name "$1"); d=$(tc_find "$tc") || exit 1
 [ "$d" = draft ] || die "%s is not in draft, it is in '%s'" "$tc" "$d"

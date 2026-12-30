@@ -19,6 +19,17 @@ Rocky Linux ya da RHEL: eksik olabilecek paketler için `sudo dnf install subver
 OpenCode V2 gerekir (`opencode --version`). V1 bu izin dosyalarını yok sayar, script'ler V1'de başlamaz.
 Model ayarı: `opencode.example.json` dosyasını `opencode.json` yap, sunucu adresini ve model adını yaz. Dış modelleri ve paylaşımı kapatan satırları silme: onlar yoksa script'ler modele hiçbir şey göndermez. Sunucunun adresi iç ağ adresi değilse (10.x, 172.16-31.x, 192.168.x) adını `settings.sh` içinde `MODEL_HOST` satırına yaz.
 
+### OpenChamber kullanıyorsan
+
+OpenChamber, OpenCode'un tarayıcıdaki arayüzü. Projedeki komutları, rolleri ve izinleri aynen kullanır. Bir kez ayarla:
+
+1. Settings > About: OpenCode sürümü 2.x olmalı. OpenChamber kendi içindeki OpenCode'u kullanabilir, terminaldeki `opencode --version` onu göstermez.
+2. Settings > General > OpenChamber Tools: hepsini kapat. Açıkken her istekte modele yaklaşık 5.700 karakter fazladan talimat gidiyor.
+3. `OPENCHAMBER_ENTERPRISE_MODE=1 openchamber` diye başlat: tünel, relay ve ağdan erişim kapanır.
+4. `opencode.json` içinde `"default_agent": "drafter"` olsun (örnek dosyada var). Yoksa komutsuz yazdığın mesaj, RTL'i okuyup her dosyayı değiştirebilen `build` rolüne gider.
+
+Sohbeti her zaman projenin içinde aç: proje seçilmeyen sohbette projenin `opencode.json` dosyası geçerli değildir. Onay, kabul, ret ve kilit komutlarını terminalde sen ver, script'ler bunları modelin kabuğunda çalıştırmaz. Sunucu ortak bir hesapla çalışıyorsa kendi terminalini kullan, yoksa kayda o hesabın adı geçer.
+
 ## 2. Testbench'e bağlama (bir kez)
 
 1. `tb/dv_common/dv_common_pkg.sv` derleme listene girer. Adres ve veri genişliğini, `bus_err_e` değerlerini projene göre değiştir. Derleme satırında `-timescale` yoksa ekle (ör. `-timescale 1ns/1ps`): pakette zaman birimi yazılı, sizinkilerde yazılı değilse simülatör uyarı ya da hata verebilir.
@@ -163,7 +174,7 @@ tools/lock.sh "subscriber status_sub" "trial" tb/demo_env.svh
 
 | Denendi | Denenmedi |
 | --- | --- |
-| Script'ler: sahte log ve sahte modelle 344 kontrol (bash 4.4, 5.1 ve 5.2; gawk 4.1, 5.1 ve 5.2, mawk, busybox awk). Rocky Linux 8 ve 9 yaşındaki grep, sed, find ve coreutils ile de aynı sonuç | Senin Makefile'ın, Questa 2020.1 ve 2025, gerçek Questa log'u |
+| Script'ler: sahte log ve sahte modelle 354 kontrol (bash 4.4, 5.1 ve 5.2; gawk 4.1, 5.1 ve 5.2, mawk, busybox awk). Rocky Linux 8 ve 9 yaşındaki grep, sed, find ve coreutils ile de aynı sonuç | Senin Makefile'ın, Questa 2020.1 ve 2025, gerçek Questa log'u |
 | CSV okuma: 144 uydurma dosya Python'un okuyucusuyla karşılaştırıldı; 68 farklı ID yazımı (aralık, kısaltma, yazım hatası); 3000 requirement ve 6000 VP satırı | Senin RS ve VP dosyaların |
 | SV dosyaları ve örnek testler: UVM 2020 ile gerçek simülasyon (Verilator), UVM 1.1d ve 1.2 ile hatasız derleme (slang) | QVIP bağlantısı, bash 4.2 ve 4.3, Rocky Linux'un kendisi |
 | Checker sınaması, gerçek simülasyonla: örnek projenin scoreboard'u ve subscriber'ı 8 durumun 8'ini geçti. Bilerek bozduğum üç subscriber kaldı (üst limit geniş; maskelenmiş byte ve unutulmuş süre; yanlış sabit) | QVIP'nin kendi transaction'ını alan checker |
@@ -174,6 +185,6 @@ tools/lock.sh "subscriber status_sub" "trial" tb/demo_env.svh
 | Kütüphane: geliştirirken kullanmadığım 37 uydurma isterin 34'ünü doğru sınıfa koydu (kalan 3'ü benzerdi, yeni dedi); tek işareti, değeri ya da kelimesi farklı 25 çiftin hiçbirine yanlışlıkla aynı demedi; 500 ister, 2000 metne karşı 4-26 saniye. Üç proje art arda gerçek simülasyonla: üçüncünün testleri modele sorulmadan kütüphaneden geldi ve geçti | Senin projelerinin gerçek isterleri |
 | Teknikler: paketin son verisini bekleme tekniği gerçek simülasyonda (6 bekleyişin 6'sı son byte ile aynı anda bitti, paketin ortasında reset olsa da; hiç gelmeyen paket hata verdi). Bu teknikle iki test, test case'ten kabule kadar: gerçek OpenCode 2.6.7, elle yazılmış model cevabı, gerçek simülasyon | DeepSeek'in doğru tekniği seçmesi, senin kodundan çıkacak kartlar |
 | `scan_vip.sh`: UVM kütüphanesinin 328 sınıfı üzerinde gerçek bir ayrıştırıcıyla (slang) karşılaştırma | Gerçek VIP klasörü, şifreli dosyalar |
-| Agent izinleri ve komutlar: gerçek OpenCode 2.6.7, sahte model sunucusu | DeepSeek'in bu promptlara vereceği cevabın kalitesi |
+| Agent izinleri ve komutlar: gerçek OpenCode 2.6.7, sahte model sunucusu. Tarayıcıda OpenChamber 2.12.1 ile de | DeepSeek'in bu promptlara vereceği cevabın kalitesi |
 | Dil denetimi: 425 bin satır açık kaynak SystemVerilog'da yanlış alarm yok | Senin projendeki register ve sinyal isimleri (Türkçe olan varsa `settings.sh` içinde `LANG_ALLOW`) |
 | `VM_SSH` yolu: Linux'tan Linux'a gerçek SSH ile | `VM_SSH` yolu Windows'tan (WSL gerekir), `example_project/Makefile` içindeki Questa hedefleri |

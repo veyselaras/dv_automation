@@ -4,6 +4,7 @@
 #   test case back. If the same test case is rejected a second time, it is not given to the AI again and is marked "WRITE BY HAND".
 #   An explanation that starts with "requirement changed" is not a mistake of the AI and does not count.
 . "$(dirname "$0")/tools/common.sh"
+by_person
 CODES='R1 wrong_expected_result draft
 R2 ambiguous_requirement draft
 R3 missing_boundary_case draft

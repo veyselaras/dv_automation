@@ -126,7 +126,7 @@ if [ "$src" = "$list" ] && [ "$(field approved_sha)" = "$sum" ]; then
 else
   echo "===== $name"; show_list; printf '\n'; check_list
   [ "$errors" = 0 ] || die 'correct these first: %s' "$src"
-  printf '\n'; say 'Does the requirement say so for every line: no error there, an error there? [y/n]'; read -r answer
+  by_person; printf '\n'; say 'Does the requirement say so for every line: no error there, an error there? [y/n]'; read -r answer
   case " $(local_text 'y yes') " in *" $(printf '%s' "${answer:-none}" | tr 'A-Z' 'a-z') "*) ;; *) echo; say 'Not approved. To correct it: %s' "$src"; exit 1 ;; esac
   { cat "$tmp/list"; printf '\napproved_by: %s\napproval_date: %s\napproved_sha: %s\n' "$(person)" "$(now)" "$sum"; } > "$tmp/approved"
   sum=$(content "$tmp/approved" | sha256sum | cut -d' ' -f1); sed -i "s/^approved_sha:.*/approved_sha: $sum/" "$tmp/approved"

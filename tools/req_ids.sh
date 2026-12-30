@@ -73,7 +73,7 @@ printf '\n'; none=$(awk -F'\t' '$6 == "-" && ($2 == "error" || $2 == "fatal") { 
 [ -z "$none" ] || say 'Errors that stay without a requirement, lines: %s' "$none"
 unclear=$(tr -d '\r' < "$ids" | grep -E '^[0-9]+(/[0-9]+)?:[[:space:]]*\?' | cut -d: -f1 | paste -sd, - | sed 's/,/, /g')
 [ -z "$unclear" ] || say 'Not decided yet (? in the list), lines: %s' "$unclear"
-say 'Does each check belong to the requirement above it? [y/n]'; read -r answer
+by_person; say 'Does each check belong to the requirement above it? [y/n]'; read -r answer
 case " $(local_text 'y yes') " in *" $(printf '%s' "${answer:-none}" | tr 'A-Z' 'a-z') "*) ;; *) echo; say 'Nothing was changed. To correct it: %s' "$ids"; exit 1 ;; esac
 
 messages apply "$tmp/ids" > "$tmp/new"; [ -s "$tmp/new" ] || die '%s could not be changed' "$f"

@@ -369,7 +369,7 @@ VM’in içine al: derleme, dosyalar ve izinler aynı makinede olur, SSH ve payl
 
 VM’in Linux sürümü eski olsa da OpenCode çalışmalı: 2.6.7 sürümü [RHEL 7 çekirdeği ve glibc 2.17 ile yetinen](https://bun.sh/docs/installation) Bun 1.4.4 ile derlenmiş. RHEL 7’de denemedim, `opencode --version` cevap veriyorsa sorun yok.
 
-Rocky Linux için ayrı bir ayar yok. Eksik olabilecek paketler: `sudo dnf install subversion tmux unzip poppler-utils`. Script’ler Rocky 8 ve 9 ile aynı yaştaki bash, gawk ve GNU araçlarıyla 344 kontrolün hepsini geçti; Rocky’nin kendisinde denemedim.
+Rocky Linux için ayrı bir ayar yok. Eksik olabilecek paketler: `sudo dnf install subversion tmux unzip poppler-utils`. Script’ler Rocky 8 ve 9 ile aynı yaştaki bash, gawk ve GNU araçlarıyla 354 kontrolün hepsini geçti; Rocky’nin kendisinde denemedim.
 
 ```bash
 # İnternetli makinede: tek dosyalık program, yaklaşık 130 MB
@@ -398,6 +398,24 @@ OpenCode 2.6.7 ile sahte bir model sunucusu kurup şunları denedim:
 | SVN projesinde [`/undo` dosyayı geri getirmiyor](https://opencode.ai/docs/snapshots/), Git istiyor | - | Altyapı promptlarından önce commit et |
 | Politika yokken dış sağlayıcıların modelleri de listeleniyor | `opencode.example.json` sadece yerel modele izin veriyor, paylaşımı kapatıyor. Script’ler bunu denetliyor | Aynı `policies` bloğunu VM’de `/etc/opencode/opencode.json` dosyasına koy, [proje ayarı bunu ezemez](https://opencode.ai/docs/policies/) |
 | Açılışta `models.opencode.ai` adresine bağlanmayı deniyor | Engelliyken sorunsuz çalıştı | VM internete açıksa bilgi güvenliğine sor |
+
+### OpenChamber
+
+OpenChamber, OpenCode’un tarayıcıdaki arayüzü. Projedeki komutları, rolleri ve izinleri aynen kullanır. 2.12.1 sürümüyle denedim: komutlar `/` listesinde çıkıyor ve doğru role gidiyor, arkasından yazdığın mesaj da aynı rolde kalıyor.
+
+Bir kez ayarla:
+
+1. Settings > About: OpenCode sürümü 2.x olmalı. OpenChamber kendi içindeki OpenCode’u kullanabilir, terminaldeki `opencode --version` onu göstermez.
+2. Settings > General > OpenChamber Tools: hepsini kapat. Açıkken her istekte modele yaklaşık 5.700 karakter fazladan talimat gidiyor, sistem promptu iki katına çıkıyor.
+3. `OPENCHAMBER_ENTERPRISE_MODE=1 openchamber` diye başlat: tünel, relay ve ağdan erişim kapanır.
+4. `opencode.json` içinde `"default_agent": "drafter"` olsun (örnek dosyada var). Yoksa komutsuz yazdığın mesaj, RTL’i okuyup her dosyayı değiştirebilen `build` rolüne gider.
+
+Kullanırken:
+
+- Sohbeti projenin içinde aç. Proje seçilmeyen sohbette projenin `opencode.json` dosyası geçerli değil: denemede varsayılan model internetteki bir modeldi.
+- Onay, kabul, ret ve kilit komutlarını terminalde sen ver. Script’ler bunları modelin kabuğunda çalıştırmaz.
+- OpenChamber’ın kendi terminali de olur. Sunucu ortak bir hesapla çalışıyorsa olmaz: kayda o hesabın adı geçer.
+- Gece koşusu yine `nightly.sh`. OpenChamber’ın zamanlanmış görevleri testi ölçmez.
 
 ## Süreci iyileştirmek için öneriler
 
