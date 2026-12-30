@@ -1,0 +1,218 @@
+#!/usr/bin/env bash
+# setup.sh <project folder>   from the package: installs it into the project, or updates it there, then goes on as below
+# setup.sh                    inside the project: asks for what the automation has to know, one question after the other, and writes
+#                             opencode.json and settings.sh. 1 model server, 2 folders of the design and the testbench,
+#                             3 commands for compile and simulation, 4 a trial. It looks for the answers itself: most of the time Enter is
+#                             enough. It can be run again at any time: what was answered before is offered again
+# setup.sh --apply            takes over what /find-settings has found (code_drafts/settings.txt), one value after the other after your yes
+case "${1:-}" in -*|'') P='' ;; *) P=$(cd "$1" 2>/dev/null && pwd) || { echo "ERROR: $1 does not exist" >&2; exit 1; } ;; esac
+. "$(dirname "$0")/common.sh"
+by_person
+
+title() { printf '\n\n----- '; say "$@"; }
+text() { if [ "$SCREEN_OUT" = 1 ]; then local_text "$1"; else printf '%s' "$1"; fi; }
+line() {  # [text that stands in the line already]: reads a line into $A
+  IFS= read -r -e -p '> ' ${1:+-i "$1"} A || { printf '\n'; die 'stopped, nothing more was changed'; }
+  A=$(printf '%s' "$A" | sed 's/^[ \t]*//; s/[ \t\r]*$//')
+}
+ask() {  # <default> <question>: the answer is in $A. Enter takes the default
+  local d=$1; shift; printf '\n'; say "$@"; [ -z "$d" ] || printf '  [%s]\n' "$d"; line; A=${A:-$d}
+}
+ask_command() {  # <default> <question>: on a terminal the default stands in the line and can be changed there
+  local d=$1; shift
+  while :; do
+    if [ -t 0 ]; then printf '\n'; say "$@"; line "$d"; A=${A:-$d}; else ask "$d" "$@"; fi
+    case "$A" in *"'"*) say 'A command cannot have a single quote in it, take double quotes instead' ;; *) return ;; esac
+  done
+}
+yes_no() {  # <question>: Enter is yes
+  ask '' "$@"; case " $(local_text 'n no') " in *" $(printf '%s' "${A:-yes}" | tr 'A-Z' 'a-z') "*) return 1 ;; esac; return 0
+}
+set_value() {  # <name> <value> [guess]: a line of settings.sh, its comment stays. Without guess the mark [VERIFY] goes
+  N="$1" V="$2" G="${3:-}" Q="'" awk '{ h = ENVIRON["N"] "=" ENVIRON["Q"] }
+    !done && index($0, h) == 1 { r = substr($0, length(h) + 1); r = substr(r, index(r, ENVIRON["Q"])); if (ENVIRON["G"] == "") sub(/\[VERIFY\] /, "", r); $0 = h ENVIRON["V"] r; done = 1 } { print }
+    END { if (!done) print h ENVIRON["V"] ENVIRON["Q"] }' settings.sh > "$tmp/s" && cat "$tmp/s" > settings.sh
+  export "$1=$2"
+}
+is_set() { ! grep -q "^$1=.*\[VERIFY\]" settings.sh; }      # <name>: has a person answered this already
+HDL=(-name '*.sv' -o -name '*.svh' -o -name '*.v' -o -name '*.vh' -o -name '*.vhd' -o -name '*.vhdl' -o -name '*.sva')
+
+if [ -n "$P" ] && [ "$P" != "$ROOT" ]; then
+  if [ ! -f "$P/tools/common.sh" ]; then      # a folder inside a project that has it already?
+    d=$P; while [ "$d" != / ]; do d=$(dirname "$d"); if [ -f "$d/tools/common.sh" ] && [ ! -d "$d/selftest" ]; then if yes_no 'The automation is already installed in %s. Go on there? [Enter: yes, n: no]' "$d"; then P=$d; fi; break; fi; done
+  fi
+  [ -n "$(find "$P" -type f \( "${HDL[@]}" \) -print -quit)" ] || die 'there is no Verilog, SystemVerilog or VHDL file below %s. This has to be the top folder of the project, with the design and the tests in it' "$P"
+  if [ -f "$P/settings.sh" ] && ! bash -n "$P/settings.sh" 2>/dev/null; then mv "$P/settings.sh" "$P/settings.sh.broken"
+    say 'settings.sh of the project could not be read, a quote is missing in it. It is settings.sh.broken now, a new one comes in its place'; fi
+  SETUP=1 bash tools/install.sh "$P" < /dev/null || exit 1
+  cd "$P" && exec bash tools/setup.sh
+fi
+[ ! -d selftest ] || die 'Usage: %s' 'bash tools/setup.sh <top folder of your project>'
+tmp=$(mktemp -d) || exit 1; trap 'rm -rf "${tmp:?}"' EXIT
+
+if [ "${1:-}" = --apply ]; then
+  f=code_drafts/settings.txt; [ -s "$f" ] || die 'there is no %s yet. In OpenCode: %s' "$f" '/find-settings'
+  n=0
+  while IFS= read -r l <&3; do
+    name=${l%%=*}; case " COMPILE_CMD RUN_CMD SIM_LOG WAVE_FILE RTL_DIRS TB_DIRS HIERARCHY REQ_PATTERN OLD_TESTS VIP_DIRS VIP_ONLY GUARD_EXCLUDE " in *" $name "*) ;; *) continue ;; esac
+    value=$(printf '%s' "$l" | sed -n "s/^[A-Z_]*='\([^']*\)'.*/\1/p"); why=$(printf '%s' "$l" | sed -n "s/^[A-Z_]*='[^']*'[ \t]*#* *//p")
+    [ -n "$value" ] && [ "$value" != "${!name}" ] || continue
+    printf '\n%s\n' "$name"; say '  now: %s' "${!name:--}"; say '  new: %s' "$value"; [ -z "$why" ] || printf '  (%s)\n' "$why"
+    if yes_no 'Take it over? [Enter: yes, n: no]'; then set_value "$name" "$value"; n=$((n + 1)); fi
+  done 3< <(tr -d '\r' < "$f")
+  say '%s value(s) taken over' "$n"; tools/install.sh --permissions; say 'Next: %s' './nightly.sh --dry-run'; exit 0
+fi
+json_text() { printf '%s' "$1" | sed 's/[\\"]/\\&/g'; }
+
+# ---------------------------------------------------------------- 1 model ----
+PLACEHOLDER='MODEL-SERVER\|MODEL-NAME-ON-THE-SERVER'
+servers() {  # the model servers in the configurations of OpenCode on this machine: address, model, key, context, output, file
+  { printf '%s\n' opencode.json "${OPENCODE_CONFIG:-}" "$HOME"/.config/opencode/{opencode.json,opencode.jsonc,config.json} "$HOME"/.opencode/{opencode.json,opencode.jsonc} /etc/opencode/{opencode.json,opencode.jsonc}
+    printf '%s\n' .opencode/{opencode.json,opencode.jsonc} opencode.jsonc; d=$ROOT; while [ "$d" != / ]; do d=$(dirname "$d"); printf '%s\n' "$d"/{opencode.json,opencode.jsonc,.opencode/opencode.json,.opencode/opencode.jsonc}; done
+  } | while IFS= read -r f; do
+    [ -f "$f" ] && ! grep -q "$PLACEHOLDER" "$f" || continue
+    json_flat "$f" | F="$f" awk -F'\t' '
+      $1 == "model" { std = $2 }
+      $1 ~ /^providers?\./ { x = $1; sub(/^providers?\./, "", x); p = x; sub(/\..*/, "", p); x = substr(x, length(p) + 2)
+        if (x ~ /^(settings|options)\.baseURL$/) { if (!(p in url)) order[++n] = p; url[p] = $2 }
+        else if (x ~ /^(settings|options)\.apiKey$/) key[p] = $2
+        else if (x ~ /^models\./) { m = substr(x, 8); a = ""
+          if (match(m, /\.(modelID|id|name|family|status|package|reasoning|attachment|temperature|tool_call|tools|release_date|experimental|limit|capabilities|cost|options|settings|request|headers|variants|modalities)(\..*)?$/)) { a = substr(m, RSTART + 1); m = substr(m, 1, RSTART - 1) }
+          if (!((p, m) in seen)) { seen[p, m] = 1; list[p, ++k[p]] = m; id[p, m] = m }
+          if (a == "modelID" || (a == "id" && id[p, m] == m)) id[p, m] = $2; if (a == "limit.context") ctx[p, m] = $2; if (a == "limit.output") out[p, m] = $2 } }
+      END { for (i = 1; i <= n; i++) { p = order[i]; if (!k[p]) { m = std; if (sub("^" p "/", "", m)) { list[p, ++k[p]] = m; id[p, m] = m } }
+          for (j = 1; j <= k[p]; j++) { m = list[p, j]; first = (std == p "/" m ? 0 : 1); print first "\t" url[p] "\t" id[p, m] "\t" (key[p] == "" ? "none" : key[p]) "\t" ctx[p, m] + 0 "\t" out[p, m] + 0 "\t" ENVIRON["F"] } } }'
+  done | sort -s -k1,1n | cut -f2- | awk -F'\t' '!seen[$1, $2]++'
+}
+offered() {  # <address> <key>: the models the server has
+  local h=(); [ "$2" = none ] || h=(-H "Authorization: Bearer $2")
+  curl -s -m 10 ${h[@]+"${h[@]}"} "$1/models" > "$tmp/models" 2>/dev/null && json_flat "$tmp/models" | awk -F'\t' '$1 ~ /^data\.[0-9]+\.id$/ { print $2 }'
+}
+reason() { if [ "$SCREEN_OUT" = 1 ]; then printf '%s' "${L_REASON_UI:-$L_REASON}"; else printf '%s' "$L_REASON"; fi; }
+choose_server() {  # sets url, model, key, context, output
+  local n i; url=''; servers > "$tmp/servers"; n=$(wc -l < "$tmp/servers"); context=0; output=0
+  if [ "$n" -gt 0 ]; then
+    say 'The model servers in the settings of OpenCode on this machine:'
+    awk -F'\t' -v h="$HOME" '{ f = $6; if (index(f, h "/") == 1) f = "~" substr(f, length(h) + 1); printf "  %d  %s   %s   (%s)\n", NR, $2, $1, f }' "$tmp/servers"
+    ask 1 'Which one? Type its number, or 0 to type another one'; i=$A
+    case "$i" in *[!0-9]*|0) ;; *) [ "$i" -le "$n" ] && IFS=$'\t' read -r url model key context output _ < <(sed -n "${i}p" "$tmp/servers") ;; esac
+  fi
+  [ -z "$url" ] || return 0
+  while :; do ask '' 'Address of the model server, e.g. http://10.1.2.3:8000/v1'; url=${A%/}; [ -n "$url" ] && break; done
+  case "$url" in *://*) ;; *) url="http://$url" ;; esac; case "${url#*://}" in */*) ;; *) url="$url/v1" ;; esac
+  ask none 'Key of the server (apiKey). Enter if it has none'; key=$A
+  offered "$url" "$key" > "$tmp/ids"; n=$(wc -l < "$tmp/ids")
+  if [ "$n" -gt 0 ]; then
+    say 'The server answers. Its models:'; awk '{ printf "  %d  %s\n", NR, $0 }' "$tmp/ids"
+    ask 1 'Which one? Type its number'; model=$(sed -n "$(printf '%s' "$A" | tr -cd '0-9')p" "$tmp/ids" | head -1); model=${model:-$(head -1 "$tmp/ids")}
+  else while :; do ask '' 'Name of the model on the server (modelID)'; model=$A; [ -n "$model" ] && break; done; fi
+}
+write_model() {  # opencode.json from the example
+  local j; j=$(cat opencode.example.json)
+  j=${j/'http://MODEL-SERVER:8000/v1'/"$(json_text "$url")"}; j=${j/MODEL-NAME-ON-THE-SERVER/"$(json_text "$model")"}; j=${j/'{env:DEEPSEEK_KEY}'/"$(json_text "$key")"}
+  [ "${context:-0}" -lt 1000 ] || j=${j/65536/"$context"}; [ "${output:-0}" -lt 1000 ] || j=${j/8192/"$output"}
+  if [ -f opencode.json ]; then f=log/archive/opencode.json.$(date +%Y%m%d_%H%M%S); cp opencode.json "$f"; say 'The old opencode.json is kept: %s' "$f"; fi
+  printf '%s\n' "$j" > opencode.json
+}
+title '1/4 Model server'
+mkdir -p log/archive; v=$(oc_version)
+[ -n "$v" ] || say "WARNING: 'opencode --version' gives no answer in this terminal"
+[ -z "$v" ] || [ "${v%%.*}" -ge 2 ] || die 'opencode %s found. The permission files are in V2 format and V1 ignores them. Install V2 first' "$v"
+now_set=''; [ ! -f opencode.json ] || grep -q "$PLACEHOLDER" opencode.json ||
+  now_set=$(json_flat opencode.json | awk -F'\t' '$1 ~ /baseURL$/ { u = $2 } $1 ~ /modelID$/ { m = $2 } END { if (u != "" && m != "") print m "   " u }')
+if [ -n "$now_set" ] && ! model_closed; then case "$L_REASON" in *'is not a private one'*) ;; *) say 'opencode.json has to be written again: %s' "$(reason)"; now_set='' ;; esac; fi
+if [ -n "$now_set" ] && yes_no 'opencode.json is filled in: %s. Keep it? [Enter: yes, n: no]' "$now_set"; then :; else choose_server; write_model; fi
+while :; do
+  if ! model_closed; then
+    case "$L_REASON" in *'is not a private one'*)
+      host=$(json_flat opencode.json | awk -F'\t' '$1 ~ /baseURL$/ { print $2; exit }' | sed 's|.*://||; s|[/:].*||')
+      if yes_no 'The address %s does not look like one of an internal network. Is this server inside your company? [Enter: yes, n: no]' "$host"; then set_value MODEL_HOST "$host"; continue; fi ;;
+    esac
+  fi
+  [ -n "$v" ] || break
+  say 'Asking the model for one word...'
+  if oc_ready analyst; then say 'The model answers'; break; fi
+  say 'It does not work: %s' "$(reason)"
+  yes_no 'Enter other values? [Enter: yes, n: go on without the model]' || break
+  choose_server; write_model
+done
+
+# -------------------------------------------------------------- 2 folders ----
+title '2/4 Folders of the design and the testbench'
+find . -type d \( -name '.*' ! -name . -o -name node_modules -o -name work \) -prune -o -type d -print | sed 's|^\./||' | grep -v -E '^(\.|log|reviews|official|code_drafts|checker_tests|req|vp|vip_text|prompt|docs|tools|tr|tc|tb/dv_common|tests/(examples|generated|rejected))(/|$)' > "$tmp/dirs"
+find . -type d \( -name '.*' ! -name . -o -name node_modules -o -name work \) -prune -o -type f \( "${HDL[@]}" \) -print |
+  sed 's|^\./||' | grep -v -E '^(tb/dv_common|tests/(examples|generated|rejected|generated_list)|prompt|code_drafts|docs|log|official|checker_tests)(/|\.)' > "$tmp/files"
+[ -s "$tmp/files" ] || die 'there is no Verilog, SystemVerilog or VHDL file below %s. This has to be the top folder of the project, with the design and the tests in it' "$ROOT"
+grep -q ' ' "$tmp/files" && say 'WARNING: a folder or file with a space in its name cannot be used: %s' "$(grep -m1 ' ' "$tmp/files")"
+looks() { tr '\n' '\0' < "$tmp/files" | xargs -0 grep -l -i -E "$1" 2>/dev/null; }
+looks 'uvm_|(^|[^a-z_])(class|program|randomize|interface|initial)([^a-z_]|$)|[$]finish|UVM_TESTNAME' > "$tmp/bench"
+looks '(^|[^a-z_])(always|always_ff|always_comb|rising_edge|architecture)([^a-z_]|$)' | grep -v -x -F -f "$tmp/bench" > "$tmp/logic"
+# What was answered before counts. Then the last name in the path that says something (rtl, hdl... or tb, test, dv...). If there is none, or two that
+# contradict each other, the files decide. Folders go up to the one above as long as everything below that is of the same kind
+R=''; T=''; ! is_set RTL_DIRS || { R=$RTL_DIRS; T=$TB_DIRS; }
+R="$R" T="$T" awk -v dirs="$tmp/dirs" -v bench="$tmp/bench" -v logic="$tmp/logic" '
+  function up(d) { return d ~ /\// ? substr(d, 1, match(d, /\/[^\/]*$/) - 1) : "." }
+  function known(d, list,   a, i, k, best) { k = split(list, a, " "); best = 0; for (i = 1; i <= k; i++) if (index(d "/", a[i] "/") == 1 && length(a[i]) > best) best = length(a[i]); return best }
+  BEGIN { while ((getline x < "tr/folders.txt") > 0) if (split(x, y, " ") == 2) word[y[2]] = y[1] }
+  function named(d,   s, k, i, g, last, both) {
+    k = split(tolower(d), s, "/"); last = ""
+    for (i = k; i > 0; i--) { g = ""; if (s[i] ~ /^(rtl|hdl|vhdl|verilog)$/) g = "rtl"
+      else if (s[i] ~ /^(tb|tbs|test|tests|testbench|testbenches|verif|verification|dv|sim|simulation|uvm|env|formal|fpv|sva|assertions?|checkers?|agents?|sequences?|vips?|cosim|coverage)$/ || s[i] ~ /[-_](tb|dv|test|tests|testbench|uvm|vip|verif)$/ || s[i] ~ /^(tb|uvm|pre_dv)[-_]/) g = "tb"
+      else if (word[s[i]] ~ /^(rtl|tb)$/) g = word[s[i]]
+      if (g != "" && last == "") last = g; else if (g != "" && g != last) both = 1 }
+    if (last != "") return !both ? last : (last == "rtl" ? (t[d] * 2 >= n[d] ? "tb" : "rtl") : (l[d] * 2 > n[d] ? "rtl" : "tb"))
+    for (i = k; i > 0; i--) if (s[i] ~ /^(design|src|source|sources|syn|ip|ips)$/ || word[s[i]] == "source") return "rtl"
+    return t[d] * 2 >= n[d] ? "tb" : "rtl" }
+  FILENAME == dirs { if ($0 != ".") { p = up($0); child[p] = child[p] "\n" $0 } next }
+  FILENAME == bench { t[up($0)]++; next }
+  FILENAME == logic { l[up($0)]++; next }
+  { n[up($0)]++ }
+  END { for (d in n) { r = known(d, ENVIRON["R"]); b = known(d, ENVIRON["T"]); kind[d] = (r + b ? (r >= b ? "rtl" : "tb") : named(d)); for (p = d; ; p = up(p)) { bs[p] += t[d]; ls[p] += l[d]; has[p, kind[d]] += n[d]; if (p == ".") break } }
+    for (d in n) { k = kind[d]; other = (k == "tb" ? "rtl" : "tb"); top = d
+      while (top != ".") { p = up(top); if (p == "." || (p, other) in has) break
+        m = split(substr(child[p], 2), c, "\n"); ok = 1; for (i = 1; i <= m; i++) if (!((c[i], k) in has)) ok = 0; if (!ok) break; top = p }
+      best[k "\t" top] = has[top, k] }
+    for (x in best) { top = substr(x, index(x, "\t") + 1); print x "\t" best[x] "\t" (ls[top] > bs[top] ? "logic" : "") } }' "$tmp/dirs" "$tmp/bench" "$tmp/logic" "$tmp/files" | sort -t"$(printf '\t')" -k1,1 -k2,2 | awk -F'\t' '{ k[NR] = $1; d[NR] = $2; n[NR] = $3 "\t" $4 }
+  END { for (i = 1; i <= NR; i++) { inside = 0; for (j = 1; j <= NR; j++) if (j != i && k[j] == k[i] && index(d[i] "/", d[j] "/") == 1) inside = 1; if (!inside) print k[i] "\t" d[i] "\t" n[i] } }' > "$tmp/kinds"
+W=$(text 'files'); export W
+say 'Design, the AI will not be able to read it:'; awk -F'\t' '$1 == "rtl" { printf "  %d  %s   (%d %s)\n", NR, $2, $3, ENVIRON["W"] }' "$tmp/kinds"; grep -q '^rtl' "$tmp/kinds" || printf '  -\n'
+say 'Testbench and tests, the AI will read it:'; M=$(text 'looks like design, is it?') awk -F'\t' '$1 == "tb" { printf "  %d  %s   (%d %s)%s\n", NR, $2, $3, ENVIRON["W"], ($4 == "logic" ? "   <- " ENVIRON["M"] : "") }' "$tmp/kinds"; grep -q '^tb' "$tmp/kinds" || printf '  -\n'
+while :; do
+  ask '' 'Is this right? Enter: yes. If not: type the numbers of ALL design folders, e.g. 1 3'
+  [ -n "$A" ] || { rtl=$(awk -F'\t' '$1 == "rtl" { print $2 }' "$tmp/kinds" | paste -sd' ' -); bench=$(awk -F'\t' '$1 == "tb" { print $2 }' "$tmp/kinds" | paste -sd' ' -); break; }
+  case "$A" in *[!0-9\ ]*) continue ;; esac
+  rtl=$(L=" $A " awk -F'\t' 'index(ENVIRON["L"], " " NR " ") { print $2 }' "$tmp/kinds" | paste -sd' ' -); bench=$(L=" $A " awk -F'\t' '!index(ENVIRON["L"], " " NR " ") { print $2 }' "$tmp/kinds" | paste -sd' ' -); break
+done
+[ -n "$rtl" ] || die 'no folder of the design is known, so nothing would be closed to the AI. Start again and type the numbers of the design folders'
+case " $rtl " in *' . '*) die 'files of the design are directly in %s, not in a folder of their own, so they cannot be closed to the AI. Start setup.sh one folder higher' "$ROOT" ;; esac
+case " $bench " in *' tb '*) ;; *) bench="${bench:+$bench }tb" ;; esac      # tb/dv_common of this package is there
+set_value RTL_DIRS "$rtl"; set_value TB_DIRS "$bench"; tools/install.sh --permissions
+
+# ------------------------------------------------------------- 3 commands ----
+title '3/4 Commands for compile and simulation'
+find . -type d -name '.*' ! -name . -prune -o -type f \( -iname 'makefile*' -o -name '*.mk' -o -name '*.do' -o -name '*.tcl' \) -print | sed 's|^\./||' | grep -v '\.new$' > "$tmp/make"
+while IFS= read -r f; do case "${f##*/}" in [Mm]akefile|GNUmakefile) ;; *) continue ;; esac
+  d=$(dirname "$f"); s=5; grep -q -E '^[^#]*sim_debug[^=]*:' "$f" && s=2; case "/$d/" in */run*/*) s=$((s - 1)) ;; esac; printf '%s\t%s\n' "$s" "$d"; done < "$tmp/make" | sort -s -k1,1n | cut -f2 > "$tmp/run"
+n=$(wc -l < "$tmp/run"); dir=$(head -1 "$tmp/run"); test_var=TEST_NAME; seed_var=''
+old=$(printf '%s' "$COMPILE_CMD" | sed -n 's/^cd \([^ ]*\) && .*/\1/p'); i=$(grep -n -x -F -- "${old:--}" "$tmp/run" | cut -d: -f1)
+if [ "$n" -gt 1 ]; then
+  say 'There is a Makefile in these folders:'; awk '{ printf "  %d  %s\n", NR, $0 }' "$tmp/run"
+  ask "${i:-1}" 'In which one do you start a test? Type its number'; dir=$(sed -n "$(printf '%s' "$A" | tr -cd '0-9')p" "$tmp/run" | head -1); dir=${dir:-$(head -1 "$tmp/run")}
+elif [ "$n" = 0 ]; then ask "${old:-.}" 'There is no Makefile here. In which folder do you start a test?'; dir=${A%/}; fi
+if [ -s "$tmp/make" ]; then
+  x=$(tr '\n' '\0' < "$tmp/make" | xargs -0 cat 2>/dev/null | grep -oE 'UVM_TESTNAME=[$][({][A-Za-z_0-9]+' | head -1 | sed 's/.*[({]//'); test_var=${x:-TEST_NAME}
+  seed_var=$(tr '\n' '\0' < "$tmp/make" | xargs -0 cat 2>/dev/null | grep -oE 'sv_seed[ =]+[$][({][A-Za-z_0-9]+' | head -1 | sed 's/.*[({]//')
+fi
+go=''; [ "$dir" = . ] || go="cd $dir && "
+ask_command "${COMPILE_CMD#cd * && }" 'Command that compiles, as you type it in %s' "$dir"; set_value COMPILE_CMD "$go$A"
+x="$A $test_var=@TEST@ ${seed_var:-SEED}=@SEED@"; ! is_set RUN_CMD || x=${RUN_CMD#cd * && }; guess=''; if [ -z "$seed_var" ] && ! is_set RUN_CMD; then guess=1; fi
+ask_command "$x" 'Command that runs one test. @TEST@ stands for the name of the test, @SEED@ for the seed'; set_value RUN_CMD "$go$A" "$guess"
+case "$A" in *@TEST@*) ;; *) say 'WARNING: without @TEST@ every run would start the same test' ;; esac
+[ -n "$seed_var" ] || say 'Note: no -sv_seed was found in the Makefiles. If the seed does not reach vsim, all runs of a test are the same. /find-settings looks at it more closely'
+
+# ---------------------------------------------------------------- 4 trial ----
+title '4/4 Trial: model, permissions, compile'
+ok=0; if yes_no 'It compiles your project once and takes as long as that takes. Start? [Enter: yes, n: no]'; then ./nightly.sh --dry-run < /dev/null; grep -q -x 'DRY RUN OK' log/summary.txt && ok=1; fi
+printf '\n'
+if [ "$ok" = 1 ]; then say 'Done. Next: open this folder as a project in OpenCode or OpenChamber and type %s. It finds the remaining values. Then here: %s' '/find-settings' 'tools/setup.sh --apply'
+else say 'To repeat the trial: %s. To answer the questions again: %s' './nightly.sh --dry-run' 'tools/setup.sh'; fi

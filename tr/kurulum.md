@@ -5,19 +5,28 @@ Bu klasör (`tr/`) sadece senin için: ekran mesajlarının Türkçesi, rehber, 
 ## 1. Kurulum (VM'de)
 
 ```bash
-unzip dv_automation.zip && cd dv_automation
-bash selftest/run.sh                 # script'ler bu makinede çalışıyor mu. Sonda "0 FAILED" görmelisin, gerçek projeye dokunmaz
-bash tools/install.sh /proje/yolu    # projeye kurar, var olan dosyayı ezmez (yanına .new koyar)
-cd /proje/yolu
-vi settings.sh                       # [VERIFY] satırları. Bulmana /find-settings komutu yardım eder
-tools/install.sh --permissions       # RTL_DIRS'i modele kapatır, VIP_DIRS'i okumaya açar
+git clone https://github.com/veyselaras/dv_automation ~/dv_automation
+bash ~/dv_automation/selftest/run.sh       # script'ler bu makinede çalışıyor mu. Sonda "0 FAILED" görmelisin, gerçek projeye dokunmaz
+cd /proje/yolu                             # projenin en üst klasörü: tasarım da testler de içinde
+bash ~/dv_automation/tools/setup.sh .      # projeye kurar, sonra ayarları tek tek sorar. Çoğunda Enter yeter, sonda PROVA TAMAM görmelisin
+```
+
+`setup.sh` dört şey sorar: model sunucusu (bu makinedeki OpenCode ayarından kendisi bulur), tasarım ve testbench klasörleri (tasarım AI'a kapanır, **listeyi okumadan Enter'a basma**), testi başlattığın klasör ile komut, son olarak bir deneme derlemesi. Cevapları `opencode.json` ve `settings.sh` dosyalarına yazar. İstediğin zaman yeniden çalıştırabilirsin, eski cevapların hazır gelir.
+
+Sonra:
+
+```bash
+# OpenCode'da: /find-settings        kalan ayarları Makefile'dan bulur (log'un yeri, dalga dosyası, VIP klasörü...)
+tools/setup.sh --apply               # bulduklarını tek tek gösterir, evet dediğini yazar
 tools/vip.sh index                   # VIP_DIRS doluysa bir kez: VIP dokümanlarını model için aranabilir yapar (bölüm 3)
 ```
+
+Güncelleme: `cd ~/dv_automation && git pull`, sonra projede yine `bash ~/dv_automation/tools/setup.sh .`. Değiştirmediğin dosyalar yenilenir, senin değiştirdiğin dosya kalır (yenisi yanına `.new` diye konur), ayarların kalır.
 
 Rocky Linux ya da RHEL: eksik olabilecek paketler için `sudo dnf install subversion tmux unzip poppler-utils`. Gerisi temel kurulumda var.
 
 OpenCode V2 gerekir (`opencode --version`). V1 bu izin dosyalarını yok sayar, script'ler V1'de başlamaz.
-Model ayarı: `opencode.example.json` dosyasını `opencode.json` yap, sunucu adresini ve model adını yaz. Dış modelleri ve paylaşımı kapatan satırları silme: onlar yoksa script'ler modele hiçbir şey göndermez. Sunucunun adresi iç ağ adresi değilse (10.x, 172.16-31.x, 192.168.x) adını `settings.sh` içinde `MODEL_HOST` satırına yaz.
+`opencode.json` içinde dış modelleri ve paylaşımı kapatan satırları silme: onlar yoksa script'ler modele hiçbir şey göndermez. Sunucunun adresi iç ağ adresi değilse (10.x, 172.16-31.x, 192.168.x) `setup.sh` sorar, evet dersen adını `settings.sh` içinde `MODEL_HOST` satırına yazar.
 
 ### OpenChamber kullanıyorsan
 
@@ -174,7 +183,7 @@ tools/lock.sh "subscriber status_sub" "trial" tb/demo_env.svh
 
 | Denendi | Denenmedi |
 | --- | --- |
-| Script'ler: sahte log ve sahte modelle 354 kontrol (bash 4.4, 5.1 ve 5.2; gawk 4.1, 5.1 ve 5.2, mawk, busybox awk). Rocky Linux 8 ve 9 yaşındaki grep, sed, find ve coreutils ile de aynı sonuç | Senin Makefile'ın, Questa 2020.1 ve 2025, gerçek Questa log'u |
+| Script'ler: sahte log ve sahte modelle 393 kontrol (bash 4.4, 5.1 ve 5.2; gawk 4.1, 5.1 ve 5.2, mawk, busybox awk). Rocky Linux 8 ve 9 yaşındaki grep, sed, find ve coreutils ile de aynı sonuç | Senin Makefile'ın, Questa 2020.1 ve 2025, gerçek Questa log'u |
 | CSV okuma: 144 uydurma dosya Python'un okuyucusuyla karşılaştırıldı; 68 farklı ID yazımı (aralık, kısaltma, yazım hatası); 3000 requirement ve 6000 VP satırı | Senin RS ve VP dosyaların |
 | SV dosyaları ve örnek testler: UVM 2020 ile gerçek simülasyon (Verilator), UVM 1.1d ve 1.2 ile hatasız derleme (slang) | QVIP bağlantısı, bash 4.2 ve 4.3, Rocky Linux'un kendisi |
 | Checker sınaması, gerçek simülasyonla: örnek projenin scoreboard'u ve subscriber'ı 8 durumun 8'ini geçti. Bilerek bozduğum üç subscriber kaldı (üst limit geniş; maskelenmiş byte ve unutulmuş süre; yanlış sabit) | QVIP'nin kendi transaction'ını alan checker |

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# install.sh <project folder>  installs the automation into a project. Does not overwrite an existing file: if the content differs,
-#                              the new one is put next to it as <file>.new
+# install.sh <project folder>  installs the automation into a project, or updates it there. Does not overwrite a file of the project or one that
+#                              somebody has changed: the new one is put next to it as <file>.new. Then: tools/setup.sh asks for the settings
 # install.sh --permissions     writes RTL_DIRS and VIP_DIRS of settings.sh into the permissions of the agents (run it inside the project)
 # install.sh --check           are the tools that the scripts need on this machine
 case "${1:-}" in -*|'') P='' ;; *) P=$(cd "$1" 2>/dev/null && pwd) || { echo "ERROR: $1 does not exist" >&2; exit 1; } ;; esac
@@ -62,9 +62,16 @@ put() {  # <file>: corrects line ends (if the package went through Windows), doe
   mkdir -p "$(dirname "$P/$1")"; sed 's/\r$//' "$1" > "$P/$1.install"
   if [ ! -e "$P/$1" ]; then mv "$P/$1.install" "$P/$1"; n=$((n + 1))
   elif cmp -s "$P/$1.install" "$P/$1"; then rm -f "$P/$1.install"
+  elif [ "$1" = settings.sh ] && grep -q '^RTL_DIRS=' "$P/$1"; then      # the answers of the project stay, only lines that are new are added
+    while IFS= read -r l; do grep -q "^${l%%=*}=" "$P/$1" || { printf '%s\n' "$l" >> "$P/$1"; say 'new setting in settings.sh: %s' "${l%%=*}"; }; done < <(grep -E '^[A-Z_]+=' "$P/$1.install"); rm -f "$P/$1.install"
+  elif ours "$1"; then mv "$P/$1.install" "$P/$1"; updated=$((updated + 1))
   else mv "$P/$1.install" "$P/$1.new"; say 'already there, put next to it: %s' "$1.new"; fi
 }
-n=0
+file_sum() {  # <file> <its path in the package>. The lines written by --permissions do not count
+  { printf '%s\n' "$2"; grep -v -e '# RTL_DIRS$' -e '# VIP_DIRS$' "$1"; } | sha256sum | cut -c1-16
+}
+ours() { grep -q -x -F -- "$(file_sum "$P/$1" "$1")" tools/versions.txt 2>/dev/null; }      # an earlier version of this package that nobody has changed?
+n=0; updated=0
 for f in ./*.sh tools/*.sh tools/*.awk prompt/* tests/examples/*.svh tb/dv_common/* AGENTS.md opencode.example.json docs/*.md tr/*; do
   case "$f" in tr/ozet.txt) continue ;; esac
   [ -f "$f" ] && put "${f#./}"
@@ -74,6 +81,6 @@ chmod +x "$P"/*.sh "$P"/tools/*.sh
 for d in $STATES; do mkdir -p "$P/tc/$d"; done
 mkdir -p "$P"/{req,vp,reviews,code_drafts/techniques,checker_tests/draft,official,log/archive,tests/generated,tests/rejected,tests/examples}
 [ -f "$P/tests/generated_list.svh" ] || printf '// Written by a script, do not edit.\n' > "$P/tests/generated_list.svh"
-say '%s files installed: %s' "$n" "$P"
+say '%s files installed: %s' "$n" "$P"; [ "$updated" = 0 ] || say '%s files updated' "$updated"
 write_permissions "$P"; check_tools
-say 'Next: cd %s, correct the [VERIFY] lines in settings.sh, then run: %s' "$P" 'tools/install.sh --permissions'
+[ "${SETUP:-0}" = 1 ] || say 'Next: cd %s, then run: %s. It asks for the settings' "$P" 'tools/setup.sh'

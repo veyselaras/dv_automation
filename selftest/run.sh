@@ -193,8 +193,9 @@ tools/weekly.sh > "$G/week" 2>&1; has "$G/week" 'Reject rate +: 80% \(4/5\)' "we
 
 echo "== Language"
 keys() {  # message formats used by the scripts
-  grep -hoE "(^|[^-A-Za-z_\"'])(say|die|why|note|E|W|show) (\"([^\"\\\\]|\\\\.)*\"|'[^']*')" ./*.sh tools/*.sh | sed -E "s/^[^A-Za-z]?(say|die|why|note|E|W|show) .//; s/.\$//" | grep -v '^[$]'
-  printf '%s\n' ERROR WARNING 'no data' '%s is not in any tc folder' '%s is in more than one tc folder, delete the extra one' '%s changed. Affected test cases:%s' '%s is no longer in the list. Affected test cases:%s' \
+  grep -hoE "(^|[^-A-Za-z_\"'])(say|die|why|note|E|W|show|title|text|yes_no) (\"([^\"\\\\]|\\\\.)*\"|'[^']*')" ./*.sh tools/*.sh | sed -E "s/^[^A-Za-z]?(say|die|why|note|E|W|show|title|text|yes_no) .//; s/.\$//" | grep -v '^[$]'
+  grep -hoE "(ask|ask_command) (\"[^\"]*\"|'[^']*'|[^ \"']+) '[^']*'" tools/setup.sh | sed -E "s/^.* '([^']*)'\$/\1/"
+  printf '%s\n' ERROR WARNING 'no data' 'n no' '%s is not in any tc folder' '%s is in more than one tc folder, delete the extra one' '%s changed. Affected test cases:%s' '%s is no longer in the list. Affected test cases:%s' \
     'a definition row of the RS that is quoted in a test case has changed. Affected test cases:%s'
 }
 holders() { grep -oE '%[sd]' <<< "$1" | tr -d '\n'; }
@@ -360,6 +361,37 @@ $K edit $N > "$G/last"; sed -i 's/^- The flag says.*/- A new trap./' "$F"; learn
 mv "$TLIB" "$TLIB.off"; $K > "$G/last"; has "$G/last" 'library cannot be reached' "the library is away: it is said"; has "$SK" 'A new trap' "and the copy of the project stays"
 cd "$G/tech" || exit 1; sed -i 's/^- \[ \]/- [x]/' reviews/tc_c_pass.md; ./accept.sh tc_c_pass > "$G/last" 2>&1; rm -rf "$TLIB"; mv "$TLIB.off" "$TLIB"; $K > "$G/last"; has "$G/last" 'used in 2 accepted test' "what was accepted meanwhile is taken over later"
 $K forget $N 'replaced by the VIP' > "$G/last"; if [ ! -e "$SK" ] && grep -q 'replaced by the VIP' "$TLIB"/techniques/removed/$N.*.md; then ok "forget: gone from the list, kept with the reason"; else bad "forget: gone from the list, kept with the reason"; fi; cd "$G/tech2" || exit 1; $K sync; if [ -e "$SK" ]; then bad "in the other project, too"; else ok "in the other project, too"; fi
+
+echo "== Setup, one question after the other"
+S="$G/nested"; mkdir -p "$S"/A/B/{rtl/core,rtl/io,doc,tb,tests,mak,sim/rundir} "$S/A/dsp" "$G/empty" "$G/home/.config/opencode"; cd "$S" || exit 1
+printf 'module x(input a);\n  always_ff @(posedge a) q <= 1;\nendmodule\n' | tee A/B/rtl/core/x.sv A/B/rtl/io/y.v A/dsp/f.sv > A/B/rtl/top.sv
+printf 'class env extends uvm_env;\nendclass\n' > A/B/tb/env.svh; printf 'class t1 extends uvm_test;\nendclass\n' > A/B/tests/t1.sv
+printf 'sim_debug:\n\tvsim +UVM_TESTNAME=$(TESTNAME) -sv_seed $(RSEED)\n' > A/B/mak/rules.mk; echo 'include ../../mak/rules.mk' > A/B/sim/rundir/Makefile; printf 'all:\n' > A/B/mak/Makefile
+printf '{ "model": "firm/coder", "provider": { "firm": { "options": { "baseURL": "http://10.1.2.3:8000/v1", "apiKey": "secret-1" },\n  "models": { "small": {}, "coder": { "name": "Coder", "limit": { "context": 131072, "output": 16384 } } } } } }\n' > "$G/home/.config/opencode/opencode.json"
+answers() { local a=$1; shift; printf "$a" | HOME="$G/home" OPENCODE_CONFIG='' bash "$@" > "$G/last" 2>&1; }      # <answers> <script> [argument]
+answers '' "$PKG/tools/setup.sh" "$G/empty"; has "$G/last" 'there is no Verilog' "refused a folder without a design"; if [ -e "$G/empty/settings.sh" ]; then bad "and installed nothing there"; else ok "and installed nothing there"; fi
+answers '\n\n\n\n\n\n' "$PKG/tools/setup.sh" .; has "$G/last" '^DRY RUN OK' "installed and set up with Enter only, up to the trial"; hasnt "$G/last" 'secret-1' "the key is not shown"
+has opencode.json '"modelID": "coder"' "model: the default one of the settings of OpenCode on this machine"; has opencode.json '"baseURL": "http://10.1.2.3:8000/v1"' "with its address"; has opencode.json '"apiKey": "secret-1"' "its key"
+has opencode.json '"context": 131072, "output": 16384' "and its limits"; has opencode.json '"effect": "deny"' "models on the internet stay closed"
+has settings.sh "^RTL_DIRS='A/B/rtl A/dsp' " "design folders found, by name and by content"; has settings.sh "^TB_DIRS='A/B/tb A/B/tests tb' " "testbench folders, too"; has .opencode/agents/drafter.md 'read, resource: "A/dsp/\*", effect: deny' "the design is closed to the agents"
+has settings.sh "^COMPILE_CMD='cd A/B/sim/rundir && make sim_debug'" "compile: in the folder with the target"; has log/last_compile.log '^folder: rundir' "it is started there"
+has settings.sh "^RUN_CMD='cd A/B/sim/rundir && make sim_debug TESTNAME=@TEST@ RSEED=@SEED@'   # name of" "run: names of the test and the seed taken from the Makefiles"
+sed -i "s/^RUN_CMD=.*/RUN_CMD='cd A\/B\/sim\/rundir \&\& make go T=@TEST@'/" settings.sh; answers '\n1 2 3\n\n\n\nn\n' tools/setup.sh; has settings.sh "^RUN_CMD='cd A/B/sim/rundir && make go T=@TEST@'" "again: what was answered before is offered again"
+has settings.sh "^RTL_DIRS='A/B/rtl A/dsp A/B/tb' " "design folders picked by number"; has settings.sh "^TB_DIRS='A/B/tests tb' " "the others are testbench"
+answers '\n\n\n\n\nn\n' tools/setup.sh; has settings.sh "^RTL_DIRS='A/B/rtl A/B/tb A/dsp' " "and stay that way"; answers '\n1 2\n' tools/setup.sh; has "$G/last" 'ERROR: stopped' "no more answers: it stops"
+sed -i '/"policies"/,/\]/d; s/"update": "disable",/"update": "disable"/' opencode.json; answers '\n\n\n\n\nn\n' tools/setup.sh; has "$G/last" 'has to be written again: models on the internet are not closed' "a file that allows other models is written again"; has opencode.json '"effect": "deny"' "with the same server, closed"; has opencode.json '"modelID": "coder"' "and the same model"
+mkdir "$G/bin3"; printf '#!/bin/sh\n[ "$1" = --version ] && { echo 2.6.7; exit 0; }\necho "connection refused" >&2; exit 1\n' > "$G/bin3/opencode"; chmod +x "$G/bin3/opencode"
+PATH="$G/bin3:$PATH" answers '\nn\n\n\n\n\nn\n' tools/setup.sh; has "$G/last" 'It does not work: the model did not answer: connection refused' "a server that does not answer: the reason is shown"
+answers '\n\n\n\n\n\nn\n' "$PKG/tools/setup.sh" A/B/sim; has "$G/last" 'already installed in .*nested' "started in a folder below: goes on in the right one"; if [ -e A/B/sim/settings.sh ]; then bad "and installs nothing there"; else ok "and installs nothing there"; fi
+printf "WAVE_FILE='A/B/sim/rundir/vsim.wlf'  # source: A/B/mak/rules.mk:2\nHIERARCHY='u_dut tb_top env'\nPERSON='x'\nOPENCODE='rm'\n" > code_drafts/settings.txt; answers '\nn\n' tools/setup.sh --apply
+has settings.sh "^WAVE_FILE='A/B/sim/rundir/vsim.wlf' " "--apply: takes over what you said yes to"; has settings.sh "^HIERARCHY='dut tb_top env'" "not what you refused"; has settings.sh "^OPENCODE='opencode'" "and no other setting"
+OPENCODE_SESSION_ID=ses_1 answers '\n\n' tools/setup.sh --apply; has "$G/last" 'a person decides this, not a model' "a model cannot change the settings with it"
+cp -r "$PKG" "$G/newer"; echo '// first version' > prompt/tasks.svh; echo '// my own line' >> tools/yaml_check.sh; sed -i '/^NIGHT_LIMIT=/d' settings.sh; printf 'prompt/tasks.svh\n// first version\n' | sha256sum | cut -c1-16 >> "$G/newer/tools/versions.txt"
+bash "$G/newer/tools/install.sh" . > "$G/last" 2>&1; if cmp -s prompt/tasks.svh "$PKG/prompt/tasks.svh"; then ok "update: an earlier version that nobody has changed is replaced"; else bad "update: an earlier version that nobody has changed is replaced"; fi
+has tools/yaml_check.sh 'my own line' "update: a file you have changed stays"; if [ -f tools/yaml_check.sh.new ]; then ok "the new one is next to it"; else bad "the new one is next to it"; fi
+has settings.sh "^NIGHT_LIMIT=10" "update: a new setting is added"; has settings.sh "^WAVE_FILE='A/B/sim/rundir/vsim.wlf' " "your answers stay"; if [ -e settings.sh.new ] || [ -e .opencode/agents/drafter.md.new ]; then bad "and nothing else is reported"; else ok "and nothing else is reported"; fi
+sed -i "s/^SEEDS=.*/SEEDS='1 2/" settings.sh; tools/setup.sh > "$G/last" 2>&1 < /dev/null; has "$G/last" 'a quote is missing in it' "a broken settings.sh is reported by every script"
+answers '\n\n\n\n\nn\n' "$PKG/tools/setup.sh" .; has "$G/last" 'It is settings.sh.broken now' "and replaced by the setup"; has settings.sh "^RTL_DIRS='A/B/rtl A/dsp' " "which asks again"
 
 cd "$G/vp" || exit 1
 echo "== Nothing goes to a model outside"

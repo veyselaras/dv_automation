@@ -401,4 +401,56 @@ Note: opencode is not on this machine or does not start	Not: opencode bu makined
 the target cannot be the package itself	hedef, paketin kendisi olamaz
 already there, put next to it: %s	zaten vardı, yanına konan dosya: %s
 %s files installed: %s	%s dosya kuruldu: %s
-Next: cd %s, correct the [VERIFY] lines in settings.sh, then run: %s	Sıradaki: cd %s, settings.sh içindeki [VERIFY] satırlarını düzelt, sonra çalıştır: %s
+Next: cd %s, then run: %s. It asks for the settings	Sıradaki: cd %s, sonra çalıştır: %s. Ayarları sana sorar
+%s files updated	%s dosya güncellendi
+new setting in settings.sh: %s	settings.sh'e yeni ayar eklendi: %s
+n no	h hayır hayir n no
+1/4 Model server	1/4 Model sunucusu
+2/4 Folders of the design and the testbench	2/4 Tasarım ve testbench klasörleri
+3/4 Commands for compile and simulation	3/4 Derleme ve simülasyon komutları
+4/4 Trial: model, permissions, compile	4/4 Prova: model, izinler, derleme
+The model servers in the settings of OpenCode on this machine:	Bu makinedeki OpenCode ayarlarında bulunan model sunucuları:
+Which one? Type its number, or 0 to type another one	Hangisi? Numarasını yaz. Başka bir sunucu yazacaksan 0
+Which one? Type its number	Hangisi? Numarasını yaz
+Address of the model server, e.g. http://10.1.2.3:8000/v1	Model sunucusunun adresi, örnek: http://10.1.2.3:8000/v1
+Key of the server (apiKey). Enter if it has none	Sunucunun anahtarı (apiKey). Yoksa Enter'a bas
+The server answers. Its models:	Sunucu cevap verdi. İçindeki modeller:
+Name of the model on the server (modelID)	Modelin sunucudaki adı (modelID)
+The old opencode.json is kept: %s	Eski opencode.json saklandı: %s
+opencode.json has to be written again: %s	opencode.json yeniden yazılacak: %s
+opencode.json is filled in: %s. Keep it? [Enter: yes, n: no]	opencode.json dolu: %s. Böyle kalsın mı? [Enter: evet, h: hayır]
+WARNING: 'opencode --version' gives no answer in this terminal	UYARI: bu terminalde 'opencode --version' cevap vermiyor
+The address %s does not look like one of an internal network. Is this server inside your company? [Enter: yes, n: no]	%s adresi iç ağ adresine benzemiyor. Bu sunucu şirketin içinde mi? [Enter: evet, h: hayır]
+Asking the model for one word...	Modele tek kelime soruluyor...
+The model answers	Model cevap veriyor
+It does not work: %s	Olmadı: %s
+Enter other values? [Enter: yes, n: go on without the model]	Başka değer girmek ister misin? [Enter: evet, h: modelsiz devam et]
+Design, the AI will not be able to read it:	Tasarım, AI bunları okuyamayacak:
+Testbench and tests, the AI will read it:	Testbench ve testler, AI bunları okuyacak:
+looks like design, is it?	tasarıma benziyor, öyle mi?
+files	dosya
+Is this right? Enter: yes. If not: type the numbers of ALL design folders, e.g. 1 3	Doğru mu? Doğruysa Enter. Değilse BÜTÜN tasarım klasörlerinin numarasını yaz, örnek: 1 3
+no folder of the design is known, so nothing would be closed to the AI. Start again and type the numbers of the design folders	hiç tasarım klasörü seçilmedi, AI'a kapatılacak bir şey yok. Yeniden başlat, tasarım klasörlerinin numarasını yaz
+files of the design are directly in %s, not in a folder of their own, so they cannot be closed to the AI. Start setup.sh one folder higher	tasarım dosyaları kendi klasöründe değil, doğrudan %s içinde. Bu yüzden AI'a kapatılamaz. setup.sh'i bir üst klasörde başlat
+there is no Verilog, SystemVerilog or VHDL file below %s. This has to be the top folder of the project, with the design and the tests in it	%s altında hiç Verilog, SystemVerilog ya da VHDL dosyası yok. Burası projenin en üst klasörü olmalı, tasarım da testler de içinde olmalı
+WARNING: a folder or file with a space in its name cannot be used: %s	UYARI: adında boşluk olan klasör ya da dosya kullanılamaz: %s
+There is a Makefile in these folders:	Şu klasörlerde Makefile var:
+In which one do you start a test? Type its number	Testi hangisinde başlatıyorsun? Numarasını yaz
+There is no Makefile here. In which folder do you start a test?	Makefile bulunamadı. Testi hangi klasörde başlatıyorsun?
+Command that compiles, as you type it in %s	Derleme komutu, %s içindeyken yazdığın gibi
+Command that runs one test. @TEST@ stands for the name of the test, @SEED@ for the seed	Tek test koşturan komut. Test adının yerine @TEST@, seed'in yerine @SEED@ yaz
+A command cannot have a single quote in it, take double quotes instead	Komutta tek tırnak olamaz, yerine çift tırnak kullan
+WARNING: without @TEST@ every run would start the same test	UYARI: @TEST@ olmazsa her koşu aynı testi başlatır
+Note: no -sv_seed was found in the Makefiles. If the seed does not reach vsim, all runs of a test are the same. /find-settings looks at it more closely	Not: Makefile'larda -sv_seed bulunamadı. Seed vsim'e ulaşmazsa bir testin bütün koşuları aynı olur. /find-settings buna daha yakından bakar
+It compiles your project once and takes as long as that takes. Start? [Enter: yes, n: no]	Projeni bir kez derler, normal derleme kadar sürer. Başlasın mı? [Enter: evet, h: hayır]
+Done. Next: open this folder as a project in OpenCode or OpenChamber and type %s. It finds the remaining values. Then here: %s	Tamam. Sırada: bu klasörü OpenCode ya da OpenChamber'da proje olarak aç, %s yaz. Kalan değerleri o bulur. Sonra burada: %s
+To repeat the trial: %s. To answer the questions again: %s	Provayı tekrarlamak için: %s. Soruları yeniden cevaplamak için: %s
+stopped, nothing more was changed	durduruldu, başka bir şey değişmedi
+The automation is already installed in %s. Go on there? [Enter: yes, n: no]	Otomasyon zaten şurada kurulu: %s. Orada devam edeyim mi? [Enter: evet, h: hayır]
+settings.sh of the project could not be read, a quote is missing in it. It is settings.sh.broken now, a new one comes in its place	projedeki settings.sh okunamıyor, içinde bir tırnak eksik. Adı settings.sh.broken oldu, yerine yenisi geliyor
+settings.sh cannot be read, a quote is missing in it (the line is above). To answer the questions again: %s	settings.sh okunamıyor, içinde bir tırnak eksik (satırı yukarıda). Soruları yeniden cevaplamak için: %s
+there is no %s yet. In OpenCode: %s	%s henüz yok. OpenCode'da: %s
+  now: %s	  şimdi: %s
+  new: %s	  yeni:  %s
+Take it over? [Enter: yes, n: no]	Yazayım mı? [Enter: evet, h: hayır]
+%s value(s) taken over	%s değer yazıldı

@@ -1,0 +1,8 @@
+rtl tasarim
+rtl tasarimlar
+tb dogrulama
+tb testler
+tb benzetim
+tb simulasyon
+source kaynak
+source kaynaklar

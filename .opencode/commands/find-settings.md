@@ -2,9 +2,9 @@
 description: "Finds the [VERIFY] values of settings.sh in the Makefile. Usage: /find-settings"
 agent: drafter
 ---
-Find the right value in this project for the settings marked [VERIFY] in `settings.sh`. Do not change any file, write the result as your answer.
+Find the right value in this project for the settings marked [VERIFY] in `settings.sh`. Do not change `settings.sh`: I take your values over one by one.
 
-Read first: `settings.sh`, `Makefile`, the files the Makefile includes, the script called by the `sim_debug` target, the `.do`, `.tcl` and `.f` files.
+Read first: `settings.sh` (RUN_CMD shows in which folder a test is started), the `Makefile` in that folder, the files it includes, the script called by the `sim_debug` target, the `.do`, `.tcl` and `.f` files.
 
 What to find:
 1. RUN_CMD: which make variable is connected to `-sv_seed` in the `vsim` call? If there is none, a seed cannot be given today: write which line needs what.
@@ -16,7 +16,12 @@ What to find:
 7. In which folder is the `work` library created?
 8. VIP_DIRS: where is the VIP installed? Look for include directories outside the project, for `-mvchome` in the `vsim` call, for `MvcHome` in `modelsim.ini`, and for the environment variables behind them. Name the folders with documents, sources and examples of the protocols this project uses, as far as you can see them with `glob`.
 
-Format of the answer: first the lines to paste into `settings.sh`, each ending with `# source: file:line`. Then one sentence each for 1, 6 and 7.
-Do not write a value you did not see in a file, write `NOT FOUND: <setting>`.
+Paths are relative to the folder of `settings.sh`, commands are run from there.
+
+Write the values into the file `code_drafts/settings.txt`, one line for each setting you found, in exactly this form, without a quote inside the value:
+`WAVE_FILE='sim/rundir/vsim.wlf'  # source: sim/rundir/Makefile:12`
+Do not write a value you did not see in a file.
+
+Your answer: `NOT FOUND: <setting>` for the others, and one sentence each for 1, 6 and 7. The last line is the next step, for the terminal: `tools/setup.sh --apply`
 
 Answer in Turkish.

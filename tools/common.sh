@@ -7,7 +7,7 @@ umask 002
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd) || exit 2
 cd "$ROOT" || exit 2
 # shellcheck source=/dev/null
-. ./settings.sh
+. ./settings.sh; settings_read=$?; UI_LANG=${UI_LANG:-tr}
 
 STATES='draft waiting_checker approved review fail not_compiled missing forbidden independent_review done'
 LIST='tests/generated_list.svh'
@@ -29,6 +29,7 @@ die() {
   [ "$SCREEN_ERR" = 1 ] && { f=$(local_text "$f"); p=$(local_text "$p"); }
   printf -- "$p: $f\n" "$@" >&2; exit 1
 }
+[ "$settings_read" = 0 ] || { die 'settings.sh cannot be read, a quote is missing in it (the line is above). To answer the questions again: %s' "bash ~/dv_automation/tools/setup.sh $ROOT"; }
 now()    { date '+%Y-%m-%d %H:%M:%S'; }
 by_person() {  # in front of everything that is recorded as the decision of a person. OpenCode sets this variable in the shell of a model
   [ -z "${OPENCODE_SESSION_ID:-}" ] || die 'a person decides this, not a model. Run it in your own terminal'

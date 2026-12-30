@@ -2,11 +2,11 @@
 # Fake make: prints a log in the format of Questa. Only used by selftest/run.sh.
 t=''; s=1
 for a in "$@"; do case "$a" in TEST_NAME=*) t=${a#*=} ;; SEED=*) s=${a#*=} ;; esac; done
-for f in $(sed -n 's/.*"\(generated\/.*\)".*/\1/p' tests/generated_list.svh); do
+for f in $(sed -n 's/.*"\(generated\/.*\)".*/\1/p' tests/generated_list.svh 2>/dev/null); do
   grep -q 'FAKE: nocompile' "tests/$f" 2>/dev/null && { echo "** Error: tests/$f(9): (vlog-2730) Undefined variable: 'none'."; echo "make: *** [sim_debug] Error 2"; exit 2; }
 done
 echo "Errors: 0, Warnings: 3"
-[ -n "$t" ] || exit 0
+[ -n "$t" ] || { echo "folder: ${PWD##*/}"; exit 0; }
 if [ "${t#ct_}" != "$t" ]; then      # test of a checker on its own: log/fake_checker says how the checker behaves
   M=$(cat log/fake_checker 2>/dev/null) N="${t#ct_}" T="$t" awk 'BEGIN { print "# UVM_INFO @ 0: reporter [RNTST] Running test " ENVIRON["T"] "..."; m = ENVIRON["M"] }
     /add_case\(/ { split($0, a, "\""); n++; e = ($0 ~ /1\047b1\)/); k = e; if (m == "deaf" && a[2] ~ /above/) k = 0; if (m == "noisy" && !e) k = 2; r = (m == "other" && e ? "REQ-DEMO-099" : a[4])

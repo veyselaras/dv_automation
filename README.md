@@ -61,6 +61,7 @@ RS, VP, test cases, the library, the techniques and VIP documents stay inside: b
 | File | What it does |
 | --- | --- |
 | `settings.sh` | Everything specific to the project. Lines marked `[VERIFY]` must be checked |
+| `tools/setup.sh`, `install.sh` | Installation, update, and the questions that fill `settings.sh` and `opencode.json` |
 | `approve.sh`, `accept.sh`, `reject.sh` | Decisions of a person, recorded with name, date and sha256 |
 | `nightly.sh` | Writes and measures. `--rerun <tc>` measures again without the model, `--dry-run` only checks |
 | `check.sh`, `compile.sh` | Forbidden constructs; compile with only the error lines |
@@ -84,17 +85,22 @@ RS, VP, test cases, the library, the techniques and VIP documents stay inside: b
 | `docs/sample_review_packet.md` | A review packet from the example project |
 | `example_project/` | A made-up timer to try the flow, with an RS and a VP that has mistakes on purpose |
 | `selftest/run.sh` | Tries the scripts with a fake model and a fake simulator, does not touch a project |
+| `selftest/versions.sh` | For changes to this package: run it in a clone before a commit, it writes `tools/versions.txt`, with which an update recognizes the files that nobody has changed |
 
 ## Installation
 
 ```bash
 bash selftest/run.sh                 # must end with "0 FAILED"
-bash tools/install.sh /path/project  # does not overwrite an existing file (puts <file>.new next to it)
-cd /path/project && vi settings.sh   # the lines marked [VERIFY]
-tools/install.sh --permissions       # closes the RTL folders to the agents, opens the folders of the VIP for reading
+bash tools/setup.sh /path/project    # installs it there, then asks for the settings one after the other. The top folder, with the design and the tests in it
+cd /path/project                     # in OpenCode: /find-settings, it looks up the remaining values in the Makefile. Then:
+tools/setup.sh --apply               # shows each value it has found and takes it over after your yes
 tools/vip.sh index                   # once, if VIP_DIRS is set: makes the VIP documents searchable (PDF needs pdftotext)
 tools/library.sh import <project> <rs.csv> <ID column> <text column>    # if LIBRARY is set: once for each old project
 ```
+
+`setup.sh` finds most answers itself, Enter takes them over: the model server in the settings of OpenCode on this machine, the folders of the design (closed to the agents) and of the testbench, the folder with the Makefile, the names of its variables for the test and the seed. Then it compiles once and ends with `DRY RUN OK`. It writes `opencode.json` and `settings.sh`, both can be changed by hand as well (after a change of `RTL_DIRS` or `VIP_DIRS`: `tools/install.sh --permissions`). Without the questions: `bash tools/install.sh /path/project`.
+
+Update: `git pull`, then the same command again. A file that you have not changed is replaced, a file that you have changed stays (the new one is put next to it as `<file>.new`), your answers stay.
 
 Rocky Linux or RHEL: `sudo dnf install subversion tmux unzip poppler-utils`, everything else is in the base installation.
 
@@ -113,13 +119,14 @@ OpenChamber, a browser interface for OpenCode, uses the same commands, agents an
 
 | Tried | Not tried |
 | --- | --- |
-| Scripts: 354 checks with a fake log and a fake model (bash 4.4, 5.1 and 5.2; gawk 4.1, 5.1 and 5.2, mawk, busybox awk; grep, sed, find and coreutils of the age of Rocky Linux 8 and 9) | Questa, a real Questa log, the Makefile of a real project, bash 4.2 and 4.3, Rocky Linux itself |
+| Scripts: 393 checks with a fake log and a fake model (bash 4.4, 5.1 and 5.2; gawk 4.1, 5.1 and 5.2, mawk, busybox awk; grep, sed, find and coreutils of the age of Rocky Linux 8 and 9) | Questa, a real Questa log, the Makefile of a real project, bash 4.2 and 4.3, Rocky Linux itself |
 | Common layer and example tests: simulated with UVM 2020 (Verilator), compiled without errors with UVM 1.1d and 1.2 (slang) | Connection to a commercial VIP |
 | Test of a checker, real simulation: the scoreboard and the subscriber of the example pass 8 of 8 cases each. Three subscribers that were broken on purpose fail (upper limit too wide; a masked byte and a forgotten duration; a wrong constant) | A checker that takes the item of a commercial VIP |
 | Requirement IDs in existing checkers (`req_ids.sh`): 3,919 messages in 1,062 files of two open-source UVM testbenches, compared with a real parser: apart from the messages and the counting the code is the same. 35 messages in many styles of checks, simulated with all 625 combinations of their inputs: same errors, same order of statements | Checkers of a real project |
 | Grouping of failures: two made-up sets of 880 causes each, messages without labels. No group ever held two causes. In the set that was written after the script, 34 causes were split into several groups at first, after a correction none | Logs of a real regression |
 | Packet subscriber: 29 cases (late, early, corrupted, missing, extra, never sent, reset in the middle, wrong time unit...) | Real traffic with long periods |
 | `vip.sh`: 25 questions to the HTML reference of UVM 1.2 (right page among the first three 24 times), 3 PDF manuals (140 pages), a made-up manual in 9 HTML layouts (no sentence lost, right page first in 108 of 108 searches), class references of Doxygen and Javadoc | Documents of a commercial VIP |
+| `setup.sh`: 5 open-source projects with 18 to 693 files. The folders of the design were found in all of them. A folder with behavioral models was listed as testbench and 9 folders with settings for a linter as design, so read the list before you say yes | The folders and the Makefile of a real project |
 | Library: recognizes 34 of 37 made-up requirements that were not used to build it (the other 3 are known ones that it calls new), 25 pairs that differ in one sign, value or word are never called the same, 500 requirements against 2,000 texts in 4 to 26 s. Three projects one after the other with real simulation: the tests of the third came from the library, without a model | Real requirements of several projects |
 | Techniques: the flag for the end of a packet from the template, in real simulation (6 of 6 waits end with the last byte, also after a reset in the middle of a packet; a packet that never comes is an error). Two tests with it, from the test case to the acceptance, with OpenCode 2.6.7, a scripted model and real simulation | Which technique the real model chooses, cards written from real code |
 | `scan_vip.sh`: compared with a real parser on the 328 classes of the UVM library | A real VIP folder, encrypted files |
