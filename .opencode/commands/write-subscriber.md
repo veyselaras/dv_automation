@@ -27,6 +27,6 @@ Rules:
 - If the time has an accuracy of a few clock cycles do not check it here, write `NEEDS SVA: <Req ID>`.
 - Comments and messages are in English.
 
-At the end write: 3 temporary changes to try before the lock (one bit of the expected content, upper limit of the period below the measured value, limit of the first packet below the measured one). The test must fail in all three, then the values are put back.
+At the end write the next steps: move the file to its place, connect it, then test it on its own before the lock: `/test-checker $1 $2`.
 
 Answer in Turkish.

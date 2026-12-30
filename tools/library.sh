@@ -8,7 +8,7 @@
 #                                     the same for an old project where this package is not installed: its exported RS and VP are enough
 # library.sh keep <version> <file...>  stores the subscriber, scoreboard or SVA files of a version, e.g. i2c_2 old/tb/i2c_subscriber.svh
 # library.sh rename <version> <name>  gives a version your own name, e.g. i2c_2 i2c_smbus
-# library.sh code <REQ...>            checkers of other projects for requirements that are known -> code_drafts/library/
+# library.sh code <REQ...>            checkers of other projects for requirements that are known -> code_drafts/library/ (cases: their tests)
 #
 # The library is a folder that all projects can reach (LIBRARY in settings.sh). accept.sh stores each accepted test there with its
 # requirement. When a requirement comes that was seen before, its test is used again; when nothing is like it, the test says so.
@@ -21,7 +21,7 @@
 cmd=${1:-}; [ $# -gt 0 ] && shift
 L=$LIBRARY; export WORDS="$ROOT/tr/library_words.tsv"      # words of requirements that are not in English
 [ -n "$L" ] || { case "$cmd" in match|apply|mark|write|template|stamp|add|forget|lesson|code) [ "$cmd" = apply ] || [ "$cmd" = write ] && exit 1; exit 0 ;; esac; die 'LIBRARY is empty in settings.sh. Write a folder there that all your projects can reach'; }
-ME=$(printf '%s' "${PROJECT:-$(basename "$ROOT")}" | tr -c 'A-Za-z0-9_.-' '_' | tr -s '_')      # name of this project in the library
+ME=$(project_name)
 tmp=$(mktemp -d) || exit 1; trap 'rm -rf "$tmp"; [ -z "${LOCKED:-}" ] || rmdir "$L/.lock" 2>/dev/null' EXIT
 
 lib_lock() {  # only one project writes at a time
@@ -185,7 +185,7 @@ if [ "$cmd" = compare ]; then
 fi
 
 # -------------------------------------------------- What the model reads ----
-case "$cmd" in match|code|template) for_model ;; esac
+case "$cmd" in match|code|cases|template) for_model ;; esac
 if [ "$cmd" = match ]; then      # <req>
   [ -s "$L/texts.tsv" ] || exit 0
   found "$1"; echo "=== Library: known from earlier projects?"
@@ -321,7 +321,7 @@ if [ "$cmd" = stamp ]; then      # <tc>: writes the "// Library" line into the g
   exit 0
 fi
 
-if [ "$cmd" = code ]; then      # <anything with Req IDs>: checkers that other projects locked for the same requirements
+if [ "$cmd" = code ] || [ "$cmd" = cases ]; then      # <anything with Req IDs>: checkers that other projects locked for the same requirements; cases: the lists that tested them
   [ -s "$L/texts.tsv" ] || exit 0
   echo 'Known from earlier projects (library):'; : > "$tmp/asked"
   for r in $(printf '%s\n' "$*" | grep -oE "$REQ_PATTERN" | sort -u); do
@@ -329,12 +329,14 @@ if [ "$cmd" = code ]; then      # <anything with Req IDs>: checkers that other p
     if [ "$F_LEVEL" = NEW ]; then echo "- $r: NEW, not like any requirement seen before"; continue; fi
     echo "- $r: $(field_value)"; p=$(place_of "$F_ENTRY" "$r"); [ -n "$p" ] || continue; o=${p##*/}; o=${o%%__*}
     for c in $(cat "$p"/*.yaml 2>/dev/null | sed -n "s/^checker: *'\{0,1\}[a-z]* \([A-Za-z0-9_]*\).*/\1/p" | sort -u); do
+      if [ "$cmd" = cases ]; then f="checker_tests/library/${o}_$c.cases"; [ -f "$L/code/$o/checker_tests/$c.cases" ] || continue
+        mkdir -p checker_tests/library; grep -v '^approv' "$L/code/$o/checker_tests/$c.cases" > "$f"; echo "  the approved list of cases of $c in $o: $f. Use it as the template and change what is different."; continue; fi
       awk -F'\t' -v c="$c" '{ n = $1; sub(/.* /, "", n) } n == c { print $2 }' "$L/code/$o/checkers.tsv" 2>/dev/null | while IFS= read -r f; do
         mkdir -p "code_drafts/library/$o/$(dirname "$f")"; cp "$L/code/$o/$f" "code_drafts/library/$o/$f" && echo "  checker $c that was locked in $o: code_drafts/library/$o/$f. Use it as the template and change what is different."
       done
     done
   done
-  ls -d "$L"/code/version_* > /dev/null 2>&1 || exit 0
+  [ "$cmd" = code ] && ls -d "$L"/code/version_* > /dev/null 2>&1 || exit 0
   compare > "$tmp/cmp"; versions_of < "$tmp/cmp" | while IFS=$'\t' read -r g _ _ _ _ _ v _ _ known; do      # files of the version this interface is closest to
     grep -q -x -F -- "$g" "$tmp/asked" && f=$(version_files "$v") && [ -n "$f" ] || continue
     mkdir -p "code_drafts/library/$v"; cp "$L/code/version_$v"/* "code_drafts/library/$v/"
@@ -381,7 +383,7 @@ keep_code() {  # the locked checkers of this project, for the next project that 
   local name file _; [ -f checker_locks.csv ] || return 0
   mkdir -p "$L/code/$ME"; : > "$tmp/ck"
   while IFS=$'\t' read -r name file _; do [ "$name" != common ] && [ -f "$file" ] || continue
-    mkdir -p "$L/code/$ME/$(dirname "$file")"; cp "$file" "$L/code/$ME/$file"; printf '%s\t%s\n' "$name" "$file" >> "$tmp/ck"; done < <(csv_read checker_locks.csv)
+    mkdir -p "$L/code/$ME/$(dirname "$file")" "$L/code/$ME/checker_tests"; cp "$file" "$L/code/$ME/$file"; cp "checker_tests/${name#* }.cases" "$L/code/$ME/checker_tests/" 2>/dev/null; printf '%s\t%s\n' "$name" "$file" >> "$tmp/ck"; done < <(csv_read checker_locks.csv)
   cat "$tmp/ck" > "$L/code/$ME/checkers.tsv"
 }
 put_test() {  # <tc>: the accepted test case and its test go to the place of each of its requirements

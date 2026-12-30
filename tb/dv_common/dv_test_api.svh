@@ -183,7 +183,7 @@ virtual class dv_test_api extends dv_parent_test;
   local function void result(string req_id, bit ok, string text);
     dv_counter::add(req_id, ok);
     if (ok) `uvm_info("DV_CHECK", $sformatf("[%s] PASS %s", req_id, text), UVM_LOW)
-    else    `uvm_error("DV_CHECK", $sformatf("[%s] %s", req_id, text))
+    else    `uvm_error("DV_CHECK", $sformatf("[%s] FAIL %s", req_id, text))
   endfunction
 
   // ============ TEST FLOW ============

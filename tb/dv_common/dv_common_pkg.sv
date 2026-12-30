@@ -28,4 +28,5 @@ package dv_common_pkg;
   `include "base_scoreboard.svh"
   `include "packet_watchdog.svh"
   `include "base_packet_subscriber.svh"
+  `include "dv_checker_test.svh"
 endpackage

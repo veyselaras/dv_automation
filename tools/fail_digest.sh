@@ -2,6 +2,7 @@
 # fail_digest.sh <tc>: everything needed to analyze a failing test in one output: result, log around the first error, test case, code.
 . "$(dirname "$0")/common.sh"
 [ $# -eq 1 ] || die 'Usage: %s' 'tools/fail_digest.sh <tc>'
+for_model
 tc=$(tc_name "$1"); state=$(tc_find "$tc") || exit 1; d="log/$tc"; t="tests/generated/$tc.svh"
 echo "## Test case: $tc (state: $state)"
 [ -f "$d/result.tsv" ] || { echo "There is no result of a run. Last outputs:"; tail -n 20 "$d"/{unauthorized,missing,check,compile}.txt 2>/dev/null; }
@@ -17,6 +18,7 @@ if [ -n "$s" ]; then
   echo; echo "## All error lines (first 15)"; grep -a -E '^#?[[:space:]]*(UVM_(ERROR|FATAL)[^:]*[@(]|\*\* (Error|Fatal)|%Error)' "$l" | tr -d '\r' | cut -c1-260 | head -15
   echo; echo "## Figures of the checkers (same log)"; grep -a -o -E '(CHECKS_REQ|SCOREBOARD|SUBSCRIBER|NOT_MEASURED|ADAPTER) .*' "$l" | tr -d '\r'
 fi
+case "$state" in fail|not_compiled) echo; echo "## Group of this failure"; tools/triage.sh --about "$tc" ;; esac
 echo; echo "## Content of the test case"; grep -v -E '^(#|approved_by:|approval_date:)' "tc/$state/$tc.yaml" | tr -d '\r'
 [ -f "$t" ] && { echo; echo "## Test code: $t"; cat -n "$t" | tr -d '\r'; }
 exit 0

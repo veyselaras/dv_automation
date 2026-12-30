@@ -167,6 +167,65 @@ WARNING: %s does not exist	UYARI: %s yok
 WARNING: VIP_DIRS must not contain the RTL: %s	UYARI: VIP_DIRS içinde RTL olamaz: %s
 Note: pdftotext is missing (package poppler-utils). The PDF documents of the VIP cannot be read without it	Not: pdftotext yok (paket adı poppler-utils). O olmadan VIP'nin PDF dokümanları okunamaz
 NOTE: %s has changed, so the lock of %s in it is gone. Lock it again, too	NOT: %s değişmiş, içindeki %s kilidi düştü. Onu da yeniden kilitle
+unknown class '%s'. One of: %s	bilinmeyen sınıf '%s'. Biri olmalı: %s
+there is no group or test '%s' in %s	'%s' diye bir grup ya da test yok, bakılan yer: %s
+Stored for %s (%s test(s)): %s, %s	%s için saklandı (%s test): %s, %s
+No test in tc/fail or tc/not_compiled	tc/fail ve tc/not_compiled boş
+%s failing test(s) in %s group(s)	%s kalan test, %s grup
+%s log(s): %s without an error, %s with an error in %s group(s)	%s log: %s tanesi hatasız, %s tanesi hatalı, %s grup
+    earlier decision on this error, %s: %s, %s	    bu hataya daha önce verdiğin karar, %s: %s, %s
+    earlier decision on the same message at another address, %s: %s, %s	    aynı mesaj başka adreste görülmüştü, karar %s: %s, %s
+    earlier decision on the same message in another component or project (%s), %s: %s, %s	    aynı mesaj başka component ya da projede görülmüştü (%s), karar %s: %s, %s
+%s: %s test(s), %s run(s)%s	%s: %s test, %s koşu%s
+    different places in the message: %s	    mesajdaki farklı yerler: %s
+    tests: %s	    testler: %s
+    look at this one: %s, %s	    buna bak: %s, %s
+When you know the cause: %s	Sebebi bulunca: %s
+there is no list of cases for this checker. In OpenCode: %s	bu checker için vaka listesi yok. OpenCode'da: %s
+the list goes into the records, write it in English: %s	liste kayda girer, İngilizce yaz: %s
+ERROR: the list has no case	HATA: listede vaka yok
+ERROR: line %s cannot be read: %s	HATA: satır %s okunamadı: %s
+ERROR: line %s: a packet is written as "A5 01 | after 2 us | lasts 0.1 us": %s	HATA: satır %s: paket şöyle yazılır: "A5 01 | after 2 us | lasts 0.1 us": %s
+ERROR: line %s: no time with a unit (ns, us, ms, s): %s	HATA: satır %s: birimli süre yok (ns, us, ms, s): %s
+ERROR: line %s: an access is written as "read: 0x10 = 0x12", with "| error" for an error response: %s	HATA: satır %s: erişim şöyle yazılır: "read: 0x10 = 0x12", hata cevabı için "| error": %s
+ERROR: line %s (%s): the packet starts before the one before it has ended	HATA: satır %s (%s): paket, öncekisi bitmeden başlıyor
+ERROR: case "%s": %s is not one of the requirements of the list	HATA: "%s" vakası: %s listenin requirement'larından biri değil
+ERROR: case "%s": expect has to be quiet or error	HATA: "%s" vakası: expect ya quiet ya error olmalı
+ERROR: case "%s" has no step	HATA: "%s" vakasının adımı yok
+ERROR: the cases "%s" and "%s" send the same, but one expects an error and the other does not	HATA: "%s" ve "%s" aynı şeyi gönderiyor ama biri hata bekliyor, öbürü beklemiyor
+ERROR: %s has no quiet case: a checker that always reports an error would pass	HATA: %s için quiet vaka yok: hep hata veren bir checker da geçerdi
+ERROR: %s has no error case: a checker that never reports an error would pass	HATA: %s için error vaka yok: hiç hata vermeyen bir checker da geçerdi
+WARNING: the cases "%s" and "%s" are the same	UYARI: "%s" ve "%s" vakaları aynı
+WARNING: limit %s us (%s, "%s"): no quiet case just inside it	UYARI: %s us sınırı (%s, "%s"): hemen içinde kalan quiet vaka yok
+WARNING: limit %s us (%s, "%s"): no error case just outside it	UYARI: %s us sınırı (%s, "%s"): hemen dışında kalan error vaka yok
+WARNING: case "%s": more than one thing is different from the nearest quiet case (%s). An error does not show which check found it	UYARI: "%s" vakası en yakın quiet vakadan birden çok yerde farklı (%s). Hatayı hangi kontrolün bulduğu anlaşılmaz
+WARNING: no case in which a packet stops coming (wait)	UYARI: paketin gelmediği bir vaka yok (wait)
+WARNING: %s relies on this checker for %s, but the list has no case for it	UYARI: %s, %s için bu checker'a güveniyor ama listede onun vakası yok
+no error   %s  %s	hata YOK   %s  %s
+ERROR      %s  %s	HATA       %s  %s
+like %s, but: %s	%s gibi, farkı: %s
+The list was approved by %s on %s	Listeyi onaylayan: %s, %s
+Does the requirement say so for every line: no error there, an error there? [y/n]	Her satır requirement'a uyuyor mu: hata YOK yazanda hata olmamalı, HATA yazanda olmalı? [e/h]
+Not approved. To correct it: %s	Onaylanmadı. Düzeltmek için: %s
+more than one class is created with the name %s: %s. Give one: --class <class>	%s adıyla birden çok sınıf yaratılıyor: %s. Birini ver: --class <sınıf>
+there is no create("%s") in %s. Is the checker connected in the environment? If its name is put together there, give the class: --class <class>	create("%s") şurada yok: %s. Checker env'e bağlı mı? Adı orada birleştirilerek oluşuyorsa sınıfını ver: --class <sınıf>
+the class %s was not found below %s	%s sınıfı %s altında bulunamadı
+Compiling and running %s cases with %s	%s vaka derlenip koşuluyor, sınıf: %s
+The test did not get to its end: %s	Test sonuna gelemedi: %s
+Log: %s	Log: %s
+ok         %s	tamam      %s
+MISSED     %s: the checker reported no error	KAÇIRDI    %s: checker hata vermedi
+FALSE ALARM %s: the checker reported an error for a sequence that is right	YANLIŞ ALARM %s: checker doğru diziye hata verdi
+NOT PROVEN %s: the error is for another requirement than %s	KANIT DEĞİL %s: gelen hata %s için değil
+NO RESULT  %s	SONUÇ YOK  %s
+Result: %s of %s cases as expected, %s	Sonuç: %s/%s vaka beklendiği gibi, %s
+The checker can be locked: %s	Checker kilitlenebilir: %s
+Look at the requirement: either the checker is wrong or the line of the list. A wrong line is corrected in %s, then this script asks for your approval again	Requirement'a bak: ya checker yanlış ya listenin o satırı. Yanlış satırı %s içinde düzelt, script onayını yeniden ister
+there is no passed test of this checker. First: %s. If it cannot be tested on its own: %s	bu checker'ın geçmiş bir testi yok. Önce: %s. Tek başına denenemiyorsa: %s
+%s has changed since the checker was tested. Test it again: %s	%s, checker denendikten sonra değişmiş. Yeniden dene: %s
+the class that was tested is not in %s, see the end of %s	denenen sınıf şu dosyalarda değil: %s, bak: %s dosyasının sonu
+only for a scoreboard or a subscriber: %s	yalnız scoreboard ya da subscriber için: %s
+  '%s' is not locked yet. When it is written, test it on its own: %s, then %s	  '%s' henüz kilitli değil. Yazınca tek başına dene: önce OpenCode'da %s, sonra %s
 Stored for %s: %s	%s için saklandı: %s
     checkers stored for %s: %s	    %s için saklanan checker'lar: %s
 there is no version '%s'. The names: %s	'%s' diye bir versiyon yok. İsimler: %s
@@ -254,6 +313,35 @@ the approval fields are filled in a draft. A person approves (./approve.sh)	tasl
 %s file(s): %s error(s), %s warning(s)	%s dosya: %s hata, %s uyarı
 %s is not in any tc folder	%s hiçbir tc klasöründe yok
 %s is in more than one tc folder, delete the extra one	%s birden fazla tc klasöründe var, fazlasını sil
+the common layer has the IDs already: %s	ortak katmanda ID'ler zaten var: %s
+there is no UVM message inside a class in %s. An assertion in a module uses dv_counter::sva_fail, see tb/dv_common/dv_counter.svh	%s içinde, class içinde duran bir UVM mesajı yok. Modüldeki assertion dv_counter::sva_fail kullanır, bkz. tb/dv_common/dv_counter.svh
+there is no list for this file. In OpenCode: %s	bu dosya için liste yok. OpenCode'da: %s
+%s was made for another state of the file. Delete it and make it again: %s	%s, dosyanın eski hali için yapılmış. Sil ve yeniden yap: %s
+no message in %s has a requirement ID	%s içinde Req ID verilmiş mesaj yok
+ERROR: there is no message in line %s of %s	HATA: %s. satırda mesaj yok (%s)
+ERROR: line %s: '%s' is not a requirement ID	HATA: satır %s: '%s' bir Req ID değil
+ERROR: line %s: %s does not exist	HATA: satır %s: %s yok
+    %s passed	    %s geçti mesajı
+    %s warning, gets the ID but is not counted	    %s warning, ID'yi alır ama sayılmaz
+    %s error, without a condition around it	    %s hata, çevresinde koşul yok
+    %s error if %s	    %s hata verir, eğer %s
+counted only when it fails. By hand, where the code goes on if it passes: %s	sadece kaldığında sayılır. Geçtiğinde kodun devam ettiği yere elle ekle: %s
+Errors that stay without a requirement, lines: %s	Req ID'siz kalan hata mesajları, satır: %s
+Not decided yet (? in the list), lines: %s	Karar verilmemiş (listede ?), satır: %s
+Does each check belong to the requirement above it? [y/n]	Her kontrol, üstünde yazan requirement'a mı ait? [e/h]
+Nothing was changed. To correct it: %s	Hiçbir şey değişmedi. Düzeltmek için: %s
+%s could not be changed	%s değiştirilemedi
+%s: %s message(s) name their requirement now. The file before it: %s	%s: %s mesajda artık Req ID var. Dosyanın önceki hali: %s
+Compile it: %s. To see the changes: %s	Derle: %s. Değişiklikleri görmek için: %s
+It was locked, lock it again after a look at the changes: %s	Bu dosya kilitliydi, değişikliklere baktıktan sonra yeniden kilitle: %s
+One line is missing in report_phase of your own base test, then the numbers of each requirement are at the end of every log: %s	Kendi base test'inin report_phase'ine tek satır ekle, her requirement'ın sayıları her log'un sonunda çıksın: %s
+%s: no log checks it	%s: bunu kontrol eden log yok
+not the subject of this test case	bu test case'in konusu değil
+  %s  %s:%s  %s check(s) by %s, %s failed, log: %s	  %s  %s:%s  %s kontrol, yapan %s, kalan %s, log: %s
+%s log(s) of tests, %s requirement(s) were checked in them	%s test log'u, içlerinde %s requirement kontrol edilmiş
+Requirements that no log checks: %s: %s	Hiçbir log'da kontrol edilmeyen requirement: %s: %s
+Logs that do not name any requirement: %s, for example:%s. To put the IDs into the messages of a checker, in OpenCode: %s	İçinde hiç Req ID geçmeyen log: %s, örnek:%s. Checker'ın mesajlarına ID eklemek için OpenCode'da: %s
+Failed check of %s: %s	%s için kalan kontrol: %s
 there is no .sv or .svh file below %s	%s altında .sv ya da .svh dosyası yok
 the folder %s does not exist or is not visible from this machine	%s klasörü yok ya da bu makineden görünmüyor
 there is no SystemVerilog file below %s	%s altında SystemVerilog dosyası yok

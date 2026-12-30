@@ -26,11 +26,14 @@ yaml_set "$y" approved_by "$(person)"
 yaml_set "$y" approval_date "$(now)"
 csv_add log/time.csv 'date;tc;step;seconds' "$(now)" "$tc" approval "$(( $(date +%s) - start ))"
 
-checker=$(yaml_get "$y" checker | one_line)
+checker=$(yaml_get "$y" checker | one_line); reqs=$(req_ids "$y" | tr '\n' ' ')
 if [ "$checker" = in_test ]; then target=approved
 elif csv_read checker_locks.csv | cut -f1 | grep -q -x -F -- "$checker"; then target=approved
 else target=waiting_checker; fi
 tc_move "$tc" "$target" && echo "$tc -> $target"
 if [ "$target" = waiting_checker ]; then
-  say "  '%s' is not locked yet. Write it, verify it, then: %s" "$checker" "tools/lock.sh \"$checker\" \"<evidence note>\" <file>"
+  case "$checker" in
+    subscriber*|scoreboard*) say "  '%s' is not locked yet. When it is written, test it on its own: %s, then %s" "$checker" "/test-checker ${checker#* } ${reqs% }" "tools/checker_test.sh \"$checker\"" ;;
+    *) say "  '%s' is not locked yet. Write it, verify it, then: %s" "$checker" "tools/lock.sh \"$checker\" \"<evidence note>\" <file>" ;;
+  esac
 fi

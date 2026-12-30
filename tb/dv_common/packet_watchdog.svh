@@ -100,7 +100,7 @@ class packet_watchdog extends uvm_component;
           since = "end of last packet";
           if (m_is_first) since = "start";
           if (n_missing <= max_messages)
-            `uvm_error("DV_PACKET", $sformatf("[%s] %s: packet missing. %s %0.3fus, limit %0.3fus, now %0.3fus",
+            `uvm_error("DV_PACKET", $sformatf("[%s] FAIL %s: packet missing. %s %0.3fus, limit %0.3fus, now %0.3fus",
                        m_req, m_source, since, m_ref / 1us, limit() / 1us, $realtime / 1us))
           m_ref += limit();          // wait for the next one
         end
@@ -117,7 +117,9 @@ class packet_watchdog extends uvm_component;
 
   virtual function void check_phase(uvm_phase phase);
     super.check_phase(phase);
-    if (start_after_reset && !m_ever_started)
-      `uvm_error("DV_PACKET", $sformatf("%s: no packet arrived and activate() was never called, so this interface was not checked. If the test drives reset itself, call activate() when reset ends", m_source))
+    if (start_after_reset && !m_ever_started) begin
+      dv_counter::add(m_req, 1'b0, m_source);
+      `uvm_error("DV_PACKET", $sformatf("[%s] FAIL %s: no packet arrived and activate() was never called, so this interface was not checked. If the test drives reset itself, call activate() when reset ends", m_req, m_source))
+    end
   endfunction
 endclass

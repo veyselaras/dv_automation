@@ -21,6 +21,7 @@ for y in "$@"; do
     if [ "$SCREEN_OUT" = 1 ]; then echo "$tc seed=$seed $L_RESULT $L_REASON_UI"; else echo "$tc seed=$seed $L_RESULT $L_REASON"; fi
   done
 done
+tools/req_log.sh -o "$o/req_log.csv" "$o" > /dev/null      # which log checked which requirement
 ( cd "$o" && sha256sum ./* > sha256.txt )
 say 'Evidence: %s, failed: %s' "$o" "$failed"
 tools/lang_check.sh "$o" || die 'the evidence has text that is not in English. Correct the source of these lines and run again before you present it'

@@ -1,8 +1,8 @@
 # DV otomasyonu: içeride yapılacaklar ve hazır promptlar
 
-29 Aralık 2026
+30 Aralık 2026
 
-Paket uydurma bir projede, elle yazılmış model cevaplarıyla baştan sona çalıştı; DeepSeek’in kendisiyle denenmedi. Senin projene bağlanması için şirket içinde 15 iş var. İç bilgi isteyen her işin promptu pakette OpenCode komutu olarak hazır, metinleri bu dosyanın ikinci yarısında.
+Paket uydurma bir projede, elle yazılmış model cevaplarıyla baştan sona çalıştı; DeepSeek’in kendisiyle denenmedi. Senin projene bağlanması için şirket içinde 16 iş var. İç bilgi isteyen her işin promptu pakette OpenCode komutu olarak hazır, metinleri bu dosyanın ikinci yarısında.
 
 ## Ne ne yapar
 
@@ -20,7 +20,7 @@ Paket uydurma bir projede, elle yazılmış model cevaplarıyla baştan sona ça
 - Checker kilitli değilse bekler: tc/waiting_checker. Checker’ı yazar, dener, tools/lock.sh ile kilitlersin.
 - Geçmezse ya da reddedersen: tc/fail, tc/not_compiled, tc/missing, tc/forbidden. /analyze-fail sebepleri sıralar, reject.sh sebebine göre AI’a ya da taslağa geri gönderir. İkinci rette testi elle yazarsın.
 
-Test case’in durumu, içinde durduğu `tc/` klasörüdür: `ls tc/review` incelemeni bekleyenleri gösterir. OpenCode’daki 21 hazır komutun ne yaptığı bu dosyanın ikinci yarısında.
+Test case’in durumu, içinde durduğu `tc/` klasörüdür: `ls tc/review` incelemeni bekleyenleri gösterir. OpenCode’daki 23 hazır komutun ne yaptığı bu dosyanın ikinci yarısında.
 
 ### Diğer script’ler
 
@@ -30,9 +30,13 @@ Test case’in durumu, içinde durduğu `tc/` klasörüdür: `ls tc/review` ince
 | `check.sh` | Testte `force`, backdoor, hiyerarşik erişim gibi yasakları ve Türkçe metni arar |
 | `compile.sh` | Derler, sadece hata satırlarını basar. Test yazan AI’ın çalıştırabildiği tek komut |
 | `tools/yaml_check.sh` | Test case’in alanlarını, requirement metnini, VP’deki testini ve dilini denetler |
-| `tools/lock.sh` | Checker’ı kilitler. Kilitli dosya değişirse gece koşusu başlamaz |
+| `tools/checker_test.sh` | Checker’ı kilitlemeden önce tek başına sınar: doğru pakette susuyor mu, bozuk pakette hata veriyor mu |
+| `tools/lock.sh` | Sınamayı geçen checker’ı kilitler. Kilitli dosya değişirse gece koşusu başlamaz |
 | `tools/lang_check.sh` | Testbench’te, log’da ve kayıtlarda kalan Türkçeyi bulur |
 | `tools/fail_digest.sh` | Kalan testin hatasını, log’unu ve kodunu tek çıktıda toplar, `/analyze-fail` bunu kullanır |
+| `tools/triage.sh` | Kalan testleri ilk hatalarına göre gruplar, bulduğun sebebi saklar |
+| `tools/req_log.sh` | Hangi log hangi requirement’ı kontrol etmiş, tek listede toplar (`log/req_log.csv`) |
+| `tools/req_ids.sh` | Mevcut checker’ın mesajlarına Req ID yazar, koşullarına dokunmaz |
 | `tools/vip.sh` | VIP dokümanlarını ve kaynaklarını AI’ın arayabileceği hale getirir, aramayı da yapar |
 | `tools/library.sh` | Projeler arası hafıza: kabul ettiğin testleri isterleriyle saklar, yeni isteri oradakilerle karşılaştırır |
 | `tools/scan_vip.sh` | VIP sınıflarını, zaman fonksiyonlarını ve zaman birimini listeler |
@@ -47,7 +51,7 @@ Komutlar doğru rolü kendisi seçer. `settings.sh` içindeki `RTL_DIRS` klasör
 
 | Rol | Ne yapar | Nereye yazabilir |
 | --- | --- | --- |
-| `analyst` | Requirement’tan test case taslağı çıkarır, belirsiz yerleri soru olarak yazar | `tc/draft/` |
+| `analyst` | Requirement’tan test case taslağı ve checker için sınama listesi çıkarır, belirsiz yerleri soru olarak yazar | `tc/draft/`, `checker_tests/draft/` |
 | `test-writer` | Onaylı test case’ten testi yazar ve derler | `tests/generated/` |
 | `auditor` | Şüpheli yerleri satır numarasıyla listeler, karar vermez | Hiçbir yere |
 | `drafter` | Wrapper, adapter ve checker taslağı yazar, mevcut teste eksik requirement’ı ekler. Sen düzeltip yerine koyarsın | `code_drafts/` |
@@ -103,15 +107,54 @@ Her arayüzün subscriber’ını ya da scoreboard’unu yine siz yazarsınız, 
 
 | Dosya | Ne yapar | Gerekli mi |
 | --- | --- | --- |
-| `dv_counter.svh` | Her requirement’ın kaç kez kontrol edildiğini log’a yazar. “Geçti” kararı bu sayıya ve UVM özetine bakar | Evet. Mevcut subscriber ve scoreboard’larda karşılaştırma başına 1 satır |
+| `dv_counter.svh` | Her requirement’ın kaç kez kontrol edildiğini log’a yazar. “Geçti” kararı bu sayıya ve UVM özetine bakar | Evet |
+| `req_macros.svh` | Mevcut checker’ın mesajına Req ID koyar, geçen ve kalan kontrolleri sayar | Mevcut checker’larda. Satırları `tools/req_ids.sh` yazar |
 | `dv_test_api.svh` | Testin çağırdığı hazır task’lar: `bus_write`, `check_reg`, `check_irq`, `wait_checks` | Evet. AI testi sadece bunlarla yazar |
 | `generated_base_test.template.svh` | Wrapper: o task’ları senin VIP’ne bağlayan tek yer | Evet. Proje başına bir kez sen doldurursun |
 | `packet_watchdog.svh` | Hiç gelmeyen paketi yakalar. Paket gelmezse `write()` çağrılmaz, subscriber hata veremez | Paket gönderen arayüzlerde, birkaç satır |
+| `dv_checker_test.svh` | Checker’a uydurma paket ve erişim verir, DUT devrede olmaz | Evet. Kilitten önceki sınama bununla yapılır |
 | `base_packet_subscriber.svh` | Sabit paketin içeriğini, periyodunu ve süresini kontrol eder, projede sadece `setup()` yazılır | Hayır. Yeni subscriber yazarken kolaylık |
 | `base_scoreboard.svh` | Beklenenle geleni karşılaştırır, projede sadece `predict()` yazılır | Hayır. Yeni scoreboard yazarken kolaylık |
 | `dv_adapter.svh` | VIP’nin transaction’ını ortak tipe çevirir | Sadece bu son iki hazır sınıfı kullanırsan |
 
 Çalışan bir subscriber’a gereken satırları `/adapt-subscriber <dosya> <REQ...>` ekler. Örneği mevcut subscriber bölümünde.
+
+## Hangi log neyi kontrol etmiş
+
+Her kontrol satırı requirement ID’siyle başlar. Log’un başında hangi requirement için koştuğu, sonunda neyi kaç kez kontrol ettiği yazar. `##` ile başlayan satırları script ekler, geri kalanı simülasyonun çıktısıdır.
+
+```text
+## Test case   : tc_demo_006_01
+## Requirements: REQ-DEMO-006
+UVM_INFO  ... [DV_SB] [REQ-DEMO-001] PASS timer_sb: dir=BUS_READ addr=0x4 data=0x8034 resp=RESP_OK
+UVM_ERROR ... [DV_PACKET] [REQ-DEMO-006] FAIL status_sub: period expected=1.900..2.100us actual=2.110us
+## Result      : FAIL (UVM_ERROR=1)
+##   checked: REQ-DEMO-006 by status_sub, 62 check(s), 1 failed
+##   checked: REQ-DEMO-001 by timer_sb, 100 check(s), 0 failed (not the subject of this test case)
+```
+
+`log/req_log.csv` bütün log’ları tek tabloda toplar ve her gece yenilenir: requirement, log, test, seed, checker, kontrol sayısı, kalan, log’daki satır. Hiçbir log’da kontrol edilmeyen requirement `NO LOG` diye görünür. Resmi koşunun listesi log’larının yanında durur.
+
+- `tools/req_log.sh REQ-DEMO-006`: bu requirement’ı kontrol eden log’lar
+- `tools/req_log.sh tc_demo_006_01`: bu testin kontrol ettiği requirement’lar
+- `tools/req_log.sh <log klasörü>`: eski regresyonunun log’ları. Sayı satırı olmayan log’da ID geçen mesajları sayar
+
+### Mevcut checker’larda Req ID
+
+Mesajında `get_full_name()` olan ama Req ID olmayan checker’a ID’leri script yazar. Model sadece hangi mesajın hangi requirement’a ait olduğunu önerir, kararı sen verirsin. Koşul, limit ve beklenen değer aynen kalır.
+
+1. OpenCode’da `/add-req-ids <dosya> <REQ...>`. ID’leri bilmiyorsan boş bırak, script RS’ten en yakınlarını bulur.
+2. Terminalde `tools/req_ids.sh <dosya>`. Her kontrolü requirement metninin altında gösterir, onaylarsan mesajları değiştirir.
+3. Bir kez: kendi base test’inin `report_phase`’ine `dv_common_pkg::dv_counter::report();` satırını ekle. Sayılar log’un sonuna böyle yazılır.
+
+```systemverilog
+// before
+if (t.data !== exp) `uvm_error(get_full_name(), "wrong data")
+// after
+if (t.data !== exp) `req_error("REQ-DEMO-006", get_full_name(), "wrong data") else `req_passed("REQ-DEMO-006")
+```
+
+Geçtiğinde hiç mesaj basmayan checker’ın kaç kontrol yaptığı da böylece log’da görünür.
 
 ## Dil: kanıt İngilizce, ekran Türkçe
 
@@ -145,11 +188,12 @@ Script’lerin, testbench ortak katmanının ve AI’ın dosyaya yazdığı her 
 | 8 | Eski testleri tara | `/scan-old <klasör>` | Örnek adayları ve eksik task listesi çıktı |
 | 9 | Testbench’teki Türkçe mesajları çevir | `tools/lang_check.sh tb` | “Türkçe metin yok” yazdı |
 | 10 | QVIP wrapper’ını yaz | `/write-wrapper <çalışan eski dosyalar>` | Yaz-oku denemesi dalgada doğru, `lock.sh common` yapıldı |
-| 11 | Adapter, subscriber ve scoreboard’u yaz | `/write-adapter`, `/adapt-subscriber` ya da `/write-subscriber`, `/write-predict` | Eski bir testte karşılaştırma sayısı 0’dan büyük, kilitlendi |
-| 12 | Örnek testleri hazırla | `/make-example <eski test> <Req ID>` | `tests/examples` altında farklı türde 3-5 temiz test var |
-| 13 | Prova yap | `./nightly.sh --dry-run` | `PROVA TAMAM` yazdı |
-| 14 | Test case’leri (YAML) çıkar | “RS ve VP’den YAML’a” bölümü | Pilot için 3 onaylı test case var |
-| 15 | Pilot, gündüz | `./nightly.sh tc_a tc_b tc_c` | Eski elle yazılmış testle sonuç aynı ya da farkın sebebi belli |
+| 11 | Mevcut checker’ların mesajlarına Req ID ekle | `/add-req-ids <dosya>`, sonra `tools/req_ids.sh <dosya>` | `tools/req_log.sh <log klasörü>` o log’lardaki requirement’ları listeliyor |
+| 12 | Adapter, subscriber ve scoreboard’u yaz | `/write-adapter`, `/adapt-subscriber` ya da `/write-subscriber`, `/write-predict`, sonra `/test-checker` | Checker sınaması geçti, eski bir testte karşılaştırma sayısı 0’dan büyük, kilitlendi |
+| 13 | Örnek testleri hazırla | `/make-example <eski test> <Req ID>` | `tests/examples` altında farklı türde 3-5 temiz test var |
+| 14 | Prova yap | `./nightly.sh --dry-run` | `PROVA TAMAM` yazdı |
+| 15 | Test case’leri (YAML) çıkar | “RS ve VP’den YAML’a” bölümü | Pilot için 3 onaylı test case var |
+| 16 | Pilot, gündüz | `./nightly.sh tc_a tc_b tc_c` | Eski elle yazılmış testle sonuç aynı ya da farkın sebebi belli |
 
 Pilot temizse geceye 10 test bırak (`NIGHT_LIMIT` zaten 10).
 
@@ -226,11 +270,11 @@ watchdog.configure_us("REQ-DEMO-006", get_name(), 2.1, 2.1, 0.2);
 // first line of write()
 watchdog.packet_seen();
 
-// write(), after every comparison
-dv_counter::add("REQ-DEMO-006", content_ok, get_name());
+// write(): the message names the requirement and the check is counted
+if (!content_ok) `req_error("REQ-DEMO-006", get_full_name(), "wrong content") else `req_passed("REQ-DEMO-006")
 
 // check_phase
-if (expected_q.size() != 0) `uvm_error("STATUS", "an expected packet never came")
+if (expected_q.size() != 0) `req_error("REQ-DEMO-006", get_full_name(), "an expected packet never came")
 ```
 
 Eski testler reset’i kendileri veriyorsa reset bitince `watchdog.activate()` çağır. Unutursan ve paket de gelmezse test sonunda hata alırsın.
@@ -257,6 +301,42 @@ Enable bitiyle açılan arayüz, aynı hatta farklı periyotlu paketler ve saya�
 `tools/scan_vip.sh <vip klasörü> <subscriber dosyası>` kullandığınız VIP sınıflarının alanlarını, baş ve son fonksiyonlarını, zaman birimini ve bağlı olduğu port’u listeler. `/write-adapter` bunu kendisi çalıştırır. Şifreli dosyayı açamaz, şifreli olduğunu yazar.
 
 QVIP’nin port’u transaction’ı kendi tipinde değil `mvc_sequence_item_base` tipinde yayınlayabiliyor ([AXI QVIP örneği](https://verificationacademy.com/forums/t/how-do-i-connect-my-analysis-export-in-my-scoreboard-to-the-trans-ap-analysis-port-in-the-axi-qvip-agent/30645)). Adapter bu yüzden `$cast` kullanır, tutmazsa testi durdurur.
+
+## Checker’ı kilitlemeden önce sına
+
+Hiçbir hatayı fark etmeyen checker bütün testleri geçirir. Bu yüzden kilitten önce checker’a doğrudan uydurma paketler ya da bus erişimleri verilir, DUT ve VIP devrede olmaz. Requirement’a uyan dizide susmalı, tek şeyi bozuk dizide hata vermeli.
+
+1. OpenCode’da `/test-checker status_sub REQ-DEMO-006 REQ-DEMO-007`: model sınama listesini sadece requirement metninden çıkarır, checker’ın kodunu göremez.
+2. Terminalde `tools/checker_test.sh "subscriber status_sub"`: listeyi requirement’ın yanında gösterir, onaylarsın. Sonrasında model yok, testi script yazar, derler ve koşar.
+3. `tools/lock.sh`: sınamayı geçen dosyayı kilitler. Dosya sonradan değişirse yeniden sınanır.
+
+```text
+case: period just above the upper limit
+req: REQ-DEMO-006
+expect: error
+why: 2 us +5 % is 2.1 us
+packet: A5 01 3C E2 | after 2.09 us | lasts 0.15 us
+packet: A5 01 3C E2 | after 2.11 us | lasts 0.15 us
+```
+
+Script limitleri metinden kendisi de hesaplar, bir limitin içi ve dışı denenmemişse uyarır. Bilerek bozduğum üç subscriber’ın üçü de bu sınamada kaldı: birinin üst limiti geniş, birinin byte’ı maskelenmiş ve süresi unutulmuş, birinin sabiti yanlıştı.
+
+- VIP’nin kendi transaction’ını alan checker için bir kez küçük bir sınıf yazarsın (`CHECKER_BASE`). Nasıl olduğu `tb/dv_common/dv_checker_test.svh` dosyasının başında yazıyor.
+- Tek başına sınanamayan checker’ı `tools/lock.sh --untested "<checker>" "<neden>" <dosya>` ile kilitlersin. Sınanmadığı kayda ve inceleme paketine yazılır.
+
+## Kalan testler sebebe göre gruplu
+
+Sabah özetinin sonunda kalan testler ilk hatalarına göre gruplanır: tek sebepten kalan on teste on kez bakmazsın. Mesajda etiket gerekmez, UVM her satıra dosyayı ve component’in tam adını zaten yazar. Sadece `UVM_ERROR`, `UVM_FATAL` ve simülatör hataları sayılır.
+
+```text
+G1: 4 test, 11 koşu | uvm_test_top.env.i2c_sub (i2c_sub.svh)
+    period is 2.31 us, limit 2.10 us
+    testler: tc_i2c_003_01 tc_i2c_003_02 tc_i2c_007_01 tc_i2c_009_01
+    buna bak: tc_i2c_003_01 seed 2, log/tc_i2c_003_01/seed_2.log
+```
+
+- `tools/triage.sh decide G1 rtl "SCL divider is wrong, DR-12"`: bulduğun sebebi saklar. Aynı hata tekrar gelince yanında çıkar, testi geçirmez.
+- `tools/triage.sh <log klasörü>`: eski regresyonunun log’larını da gruplar, bir hazırlık istemez.
 
 ## OpenCode VM’in içinde dursun
 
@@ -312,7 +392,7 @@ Kalan risk şu: check çalışır ama yanlış şeyi ölçer, kimse fark etmez. 
 - 0 karşılaştırma yapan, başka requirement’ı ölçen, onayladığın checker’ı hiç çalıştırmayan ya da periyot gibi ayarlı bir ölçümü hiç yapmayan test geçmiş sayılmıyor.
 - Koşula bağlı check, Req ID’siz check ve rastgele değer kullanmayan test, paketin başında uyarı olarak çıkıyor.
 
-RTL’e dokunmayan ucuz bir telafi var: yeni checker’ı kilitlemeden önce beklenen değeri bir kez bilerek yanlış ver, test kalmalı. Sonucu `lock.sh` kanıt notuna yaz. Checker başına bir düzenleme ve bir koşu ister.
+Subscriber ve scoreboard’da bunu kilitten önceki sınama kapatıyor: checker’a bilerek bozuk paket ve erişim verilir, hepsini yakalamalı. Testin kendi `check_*` satırları ve SVA bu sınamaya girmez. Şüphelendiğin testte beklenen değeri bir kez bilerek yanlış ver, test kalmalı.
 
 R7 kodu, paketteki 7. bölüm ve listedeki “enjekte edilen hata yakalandı” maddesi bu yüzden yok.
 
@@ -345,9 +425,11 @@ Prompt yazmana gerek yok: hepsi pakette OpenCode komutu. Proje klasöründe `ope
 | `/write-adapter <vip klasörü> <dosya>` | Arayüz başına bir kez | `code_drafts/` altında adapter |
 | `/make-example <eski test> <REQ>` | Test türü başına bir kez | `code_drafts/example_<konu>.svh` |
 | `/adapt-subscriber <dosya> <REQ...>` | Mevcut subscriber’ı bağlarken | Açık listesi ve düzeltilmiş taslak |
+| `/add-req-ids <dosya> <REQ...>` | Mevcut checker’ın log’unda Req ID yoksa | Hangi mesaj hangi requirement’a ait, script’in kullanacağı liste |
 | `/write-subscriber <ad> <REQ...>` | Sabit ya da periyodik paket için yeni subscriber gerekince | Paket subscriber’ı taslağı |
 | `/write-predict <ad> <REQ...>` | Yeni scoreboard gerekince | `code_drafts/<ad>.svh` |
 | `/write-sva <ad> <REQ>` | Süreli requirement’ta | `code_drafts/<ad>.sv` |
+| `/test-checker <ad> <REQ...>` | Checker yerine konunca, kilitlemeden önce | `checker_tests/draft/` altında sınama listesi |
 | `/analyze-fail <tc>` | Test kalınca | Olası sebepler, kanıtıyla |
 | `/write-defect <tc>` | RTL bug’ı kararından sonra | İngilizce defect metni |
 | `/summarize-rejects` | Haftada bir | Skill’e eklenecek kural önerisi |
@@ -807,7 +889,7 @@ Do not change this file, write your proposal with the same name below `code_draf
 
 If there is a checker of another project above, compare it with this one: the gaps in part 2 are probably closed there. If it says NEW for a requirement, say so in your report and mark the part you had to find yourself with `// OWN SOLUTION: <what and why>`.
 
-Read first: `$1`, `req/<ID>.txt` for each requirement, `tb/dv_common/packet_watchdog.svh`, `tb/dv_common/dv_counter.svh`.
+Read first: `$1`, `req/<ID>.txt` for each requirement, `tb/dv_common/packet_watchdog.svh`, `tb/dv_common/req_macros.svh`.
 
 # 1. What it checks today
 Table: line | check | sentence of the requirement it rests on | is the limit the same as in the text
@@ -825,20 +907,49 @@ For each item write `YES`, `NO` or `NOT SURE` and the line number. YES: this gap
 8. The queue and the time of the previous packet are not cleared at reset.
 9. The unit of the time from the VIP and the unit of the limit can differ.
 10. An error is written with `uvm_warning`, `uvm_info` or `$display` instead of `uvm_error`.
-11. The number of comparisons is not counted.
+11. The number of comparisons is not counted, or the message does not say which requirement was checked.
 12. Messages or comments are not in English.
 
 # 3. Code with the fewest changes
+If 11 is the only gap, write no code and recommend `/add-req-ids $1`: there a script changes the messages and nothing else.
 Close only the gaps you found, do not rewrite comparisons that work. Put `// DV` at the end of every line you add or change.
-- Counting: after every comparison `dv_counter::add("<Req ID>", <did it match>, get_name());`
+- Requirement and counting: `` `uvm_error(<id>, <text>) `` of a check becomes `` `req_error("<Req ID>", <id>, <text>) ``. The message of a passed check becomes `` `req_info("<Req ID>", <id>, <text>, <verbosity>) ``. Where a passed check says nothing add `` else `req_passed("<Req ID>") ``. The first line of the file is `` `include "req_macros.svh" ``.
 - Packet that never comes: `packet_watchdog`, as described in the comment at its top. Write times as plain numbers in microseconds (`0.2` for 200 ns), not `2.1us`.
 - Left over: `uvm_error` in `check_phase` if the queue is not empty.
 - Do not change limits and expected values, leave a `DIFFERENCE` to me.
 - Translate the messages and comments of the file into English, without changing what they say.
 
-At the end recommend in one sentence: should this file stay, or should a new one be written with `/write-subscriber`, and why.
+At the end recommend in one sentence: should this file stay, or should a new one be written with `/write-subscriber`, and why. If it is based on `base_packet_subscriber` it can be tested on its own before the lock: `/test-checker <instance name> <Req IDs>`.
 
 Answer in Turkish.
+```
+
+### /add-req-ids
+
+```text
+The logs of an existing checker do not show which requirement it checks. Fill in the list that says it for each message of the file `$1`. You do not change the checker: a script puts the IDs into the messages after I have approved your list.
+Requirements I named, can be empty: $2
+
+!`tools/req_ids.sh --list $ARGUMENTS`
+
+1. Read `$1` completely. Then look at the condition of each message: what is compared with what, and with which value?
+2. Look for the requirement that says exactly this. Above are the ones I named, or, if I named none, the ones with the most words in common. If none of them fits, search `req/` with `glob` and `read`.
+3. Replace the `?` after the line number:
+   - `error`, `fatal`: the ID of the requirement that is violated when this line runs. More than one only if the condition really covers all of them: `42: REQ-DEMO-006 REQ-DEMO-007 | ...`
+   - `info`: an ID only if the line runs after a check has passed ("match", "ok"). Messages like "packet received" or "started" get `-`.
+   - `warning`: an ID if it is about a requirement, `-` if not.
+   - `-` also for errors of the testbench itself: a failed `$cast`, a missing configuration, a randomization that failed.
+4. Leave the `?` if you are not sure. An ID in the wrong place is worse than none: the log would say that a requirement was checked that was not.
+5. An ID that the list already shows was found next to the message in the file. Check it, too.
+
+Change only what stands between the line number and the first `|`. Do not change the line `sha256`.
+
+Report in Turkish, short:
+- each line you left at `?`, with the requirements that come into question and what speaks for each of them
+- `DIFFERENCE: line <n>` if a limit or value in the code is not the one of the requirement
+- requirements I named for which this file has no check
+
+The last line is the next step, for the terminal: `tools/req_ids.sh $1`
 ```
 
 ### /write-subscriber
@@ -869,7 +980,7 @@ Rules:
 - If the time has an accuracy of a few clock cycles do not check it here, write `NEEDS SVA: <Req ID>`.
 - Comments and messages are in English.
 
-At the end write: 3 temporary changes to try before the lock (one bit of the expected content, upper limit of the period below the measured value, limit of the first packet below the measured one). The test must fail in all three, then the values are put back.
+At the end write the next steps: move the file to its place, connect it, then test it on its own before the lock: `/test-checker $1 $2`.
 
 Answer in Turkish.
 ```
@@ -898,7 +1009,7 @@ Rules:
 - For undefined addresses, writes to read-only registers and reserved bits do what the text says. If it does not say it, ask.
 - Comments and messages are in English.
 
-At the end write: 5 access sequences to try by hand before the lock, with the expected value of each (for example "write 0x1FFFF to PERIOD, read: 0xFFFF expected").
+At the end write the next steps: move the file to its place, connect it, then test it on its own before the lock: `/test-checker $1 $2`.
 
 Answer in Turkish.
 ```
@@ -943,6 +1054,38 @@ At the end write: 3 cases to try by hand (must pass, must fail, exactly on the l
 Answer in Turkish.
 ````
 
+### /test-checker
+
+```text
+Write the list of cases that tests the checker `$1` on its own: `checker_tests/draft/$1.cases`
+Requirements it covers: $2
+
+A script gives made-up packets or bus accesses to the checker, without the DUT. A sequence that follows the requirement must stay quiet. The same sequence with one thing wrong must give an error. You write the sequences, I approve them, a script runs them.
+
+!`tools/checker_test.sh --form $ARGUMENTS`
+
+!`tools/library.sh cases $ARGUMENTS`
+
+Method:
+1. The list rests on the requirement text alone. You cannot open the checker, and that is on purpose: the list has to find its mistakes.
+2. For each requirement write down first what it fixes: content, period, duration, time to the first packet, data that is read back, response.
+3. One `quiet` case for each requirement. Use values just inside the limits, not the nominal ones: for 10 ms +/-5 % the packets come after 10.4 ms and after 9.6 ms.
+4. One `error` case for each thing of step 2. Copy the quiet case and change exactly one thing:
+   - limit: just outside it, 1 % to 5 % beyond. The upper and the lower limit are two cases.
+   - constant content: one item is different. One case for the first item, one for an item in the middle, one for the last
+   - length: the last item is missing
+   - packet that stops coming: `wait:` with 5 times the period instead of the last packet
+   - register: another value is read back; an access that has to give an error response gives none
+5. If the text gives a limit without a tolerance, or does not give a value at all, do not invent it: leave the case out and ask in your answer.
+6. At most 20 cases. `why:` has the words or the calculation the case rests on, in one line.
+
+Rules:
+- Names of cases and `why:` are in English. Every time has a unit.
+- Do not write approval lines.
+
+Answer in Turkish, short: the number of cases, what you left out and why, open questions. The last line is the next step, for the terminal: `tools/checker_test.sh "<the checker line of the file, for example: subscriber $1>"`
+```
+
 ## Günlük
 
 ### /analyze-fail
@@ -964,11 +1107,15 @@ Method:
 2. Derive the expected value again yourself from the requirement text, compare it with the expected value in the test case and in the log.
 3. Look at the difference between the seeds: does it fail always or sometimes?
 4. If the message comes from the VIP (a protocol error or an assertion of the VIP) look up what it means: `tools/vip.sh find <name or number in the message>` with the shell tool, then read that place in the document. Write the page behind the evidence.
+5. If other tests have the same first error, one cause has to explain all of them. If a person decided on this error before, check whether the evidence of this run fits that decision and say so. Do not take it over: the same message can have another cause.
 
 Format of the answer, the most likely first, at most 3 items:
 1. <class> | evidence: <line of the log or the code, as it is> | to tell them apart look at: <which signal in the waveform, which moment, what you must see to confirm this class>
 
 Forbidden: suggesting to change the expected value, to make the time longer, to widen the mask or to remove the check. If you have no evidence write "no evidence".
+
+Last line: the command that stores my decision, filled in for your first item, I will correct it:
+`tools/triage.sh decide $1 <rtl|test|checker|requirement|infrastructure> "<cause in one English sentence>"`
 
 Answer in Turkish.
 ```

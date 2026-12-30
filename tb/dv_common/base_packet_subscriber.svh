@@ -160,7 +160,7 @@ virtual class base_packet_subscriber extends uvm_subscriber #(packet_txn);
     if (m_was_closed && t.t_start <= m_closed_at) return;   // packet that was in flight when the interface closed
     if (m_closed) begin
       n_unexpected++;
-      `uvm_error("DV_PACKET", $sformatf("%s: packet while the interface is closed: %s", get_name(), t.convert2string()))
+      failed(requirements(), {"packet while the interface is closed: ", t.convert2string()});
       return;
     end
 
@@ -170,7 +170,7 @@ virtual class base_packet_subscriber extends uvm_subscriber #(packet_txn);
     // 1) content
     if (m_next >= m_req.size()) begin                       // only possible with cyclic == 0
       n_unexpected++;
-      `uvm_error("DV_PACKET", $sformatf("%s: more packets than listed: %s", get_name(), t.convert2string()))
+      failed(requirements(), {"more packets than listed: ", t.convert2string()});
     end else begin
       i = m_next;
       d = diff(t, i);
@@ -214,6 +214,24 @@ virtual class base_packet_subscriber extends uvm_subscriber #(packet_txn);
     m_has_previous   = 1'b1;
   endfunction
 
+  // All requirements of this subscriber, for an error that belongs to none of them alone
+  local function string requirements();
+    string ids[$];
+    string s;
+    ids = m_req;
+    ids.push_back(m_period_req);
+    ids.push_back(m_first_req);
+    ids.push_back(m_duration_req);
+    s = "";
+    foreach (ids[i]) begin
+      bit known;
+      known = (ids[i] == "");
+      for (int k = 0; k < i; k++) if (ids[k] == ids[i]) known = 1'b1;
+      if (!known) s = {s, (s == "") ? "" : " ", ids[i]};
+    end
+    return s;
+  endfunction
+
   local function string diff(packet_txn t, int i);
     word_t m;
     if (t.err) return "VIP reported a bad packet";
@@ -252,14 +270,20 @@ virtual class base_packet_subscriber extends uvm_subscriber #(packet_txn);
 
   local function void result(string req_id, bit ok, string text);
     dv_counter::add(req_id, ok, get_name());
-    if (ok) `uvm_info("DV_PACKET", $sformatf("[%s] %s PASS %s", req_id, get_name(), text), UVM_HIGH)
-    else    `uvm_error("DV_PACKET", $sformatf("[%s] %s: %s", req_id, get_name(), text))
+    if (ok) `uvm_info("DV_PACKET", $sformatf("[%s] PASS %s: %s", req_id, get_name(), text), UVM_HIGH)
+    else    `uvm_error("DV_PACKET", $sformatf("[%s] FAIL %s: %s", req_id, get_name(), text))
+  endfunction
+
+  // An error that is not the result of a comparison counts as a failed check, too: the numbers at the end of the log must not hide it
+  local function void failed(string req_ids, string text);
+    dv_counter::add_all(req_ids, 1'b0, get_name());
+    `uvm_error("DV_PACKET", $sformatf("[%s] FAIL %s: %s", req_ids, get_name(), text))
   endfunction
 
   virtual function void check_phase(uvm_phase phase);
     super.check_phase(phase);
     if (!cyclic && m_started && m_next < m_req.size())
-      `uvm_error("DV_PACKET", $sformatf("[%s] %s: end of test, but %0d constant packet(s) never came", m_req[m_next], get_name(), m_req.size() - m_next))
+      failed(m_req[m_next], $sformatf("end of test, but %0d constant packet(s) never came", m_req.size() - m_next));
   endfunction
 
   virtual function void report_phase(uvm_phase phase);

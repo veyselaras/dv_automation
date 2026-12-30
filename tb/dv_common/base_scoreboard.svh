@@ -82,7 +82,7 @@ virtual class base_scoreboard extends uvm_scoreboard;
     string  d;
     if (expected_q.size() == 0) begin
       n_errors++;
-      `uvm_error("DV_SB", $sformatf("%s: unexpected access: %s", get_name(), t.convert2string()))
+      failed("NO_REQ", {"unexpected access: ", t.convert2string()});
       return;
     end
     b = expected_q.pop_front();
@@ -90,19 +90,24 @@ virtual class base_scoreboard extends uvm_scoreboard;
     n_checks++;
     dv_counter::add(b.req_id, d == "", get_name());
     if (d == "") begin
-      `uvm_info("DV_SB", $sformatf("[%s] PASS %s", b.req_id, t.convert2string()), UVM_MEDIUM)
+      `uvm_info("DV_SB", $sformatf("[%s] PASS %s: %s", b.req_id, get_name(), t.convert2string()), UVM_MEDIUM)
     end else begin
       n_errors++;
-      `uvm_error("DV_SB", $sformatf("[%s] %s:%s", b.req_id, get_name(), d))
+      `uvm_error("DV_SB", $sformatf("[%s] FAIL %s:%s", b.req_id, get_name(), d))
     end
+  endfunction
+
+  // An error without a comparison counts as a failed check, too: the numbers at the end of the log must not hide it
+  local function void failed(string req_id, string text);
+    dv_counter::add(req_id, 1'b0, get_name());
+    `uvm_error("DV_SB", $sformatf("[%s] FAIL %s: %s", req_id, get_name(), text))
   endfunction
 
   virtual function void check_phase(uvm_phase phase);
     super.check_phase(phase);
     if (expected_q.size() != 0) begin
       n_errors++;
-      `uvm_error("DV_SB", $sformatf("%s: end of test, but %0d expected access(es) never came, the first one: [%s] %s",
-                 get_name(), expected_q.size(), expected_q[0].req_id, expected_q[0].convert2string()))
+      failed(expected_q[0].req_id, $sformatf("end of test, but %0d expected access(es) never came, the first one: %s", expected_q.size(), expected_q[0].convert2string()));
     end
     if (mandatory && n_checks == 0) begin
       n_errors++;

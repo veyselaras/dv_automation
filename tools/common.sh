@@ -31,6 +31,7 @@ die() {
 }
 now()    { date '+%Y-%m-%d %H:%M:%S'; }
 person() { printf '%s' "${PERSON:-${USER:-$(id -un)}}"; }
+project_name() { printf '%s' "${PROJECT:-$(basename "$ROOT")}" | tr -c 'A-Za-z0-9_.-' '_' | tr -s '_'; }      # name of this project in the library
 
 # ---------------------------------------------------------------- YAML -------
 # Reads only the flat format of our test cases: top-level field, value / block (|, >) / list.
@@ -342,7 +343,7 @@ why() { local f=$1; shift; printf -v L_REASON -- "$f" "$@"; printf -v L_REASON_U
 read_log() {  # <log> <tc> <req ids> <source>: source is the name of the approved checker in the log ("test" or the checker)
   local r gap
   L_RESULT=FAIL; L_REASON=''; L_REASON_UI=''; L_FIRST=''; L_CHECKS=-1; L_ERR=-1; L_FATAL=-1; L_WARN=-1
-  if [ ! -s "$1" ]; then why 'the log is empty'; return; fi
+  if ! grep -a -q -v '^## ' "$1"; then why 'the log is empty'; return; fi
   read -r L_SUMMARY L_ERR L_FATAL L_WARN L_CHECKS L_TOOL L_TEST < <(awk '
     function last_number(s) { sub(/[ \t]+$/, "", s); sub(/.*[^0-9]/, "", s); return s + 0 }
     BEGIN { e = f = w = k = -1; t = "none" }
@@ -357,7 +358,7 @@ read_log() {  # <log> <tc> <req ids> <source>: source is the name of the approve
     s ~ /^Errors: [0-9]+/                        { x = s; sub(/^Errors: /, "", x); if (x + 0 > 0) tool++ }
     END { print summary + 0, e, f, w, k, tool + 0, t }' "$1")
   L_FIRST=$(grep -a -m1 -E '^#?[[:space:]]*(UVM_(ERROR|FATAL)[^:]*[@(]|\*\* (Error|Fatal)|%Error)' "$1" | tr -d '\r' | sed 's/^#[[:space:]]*//' | cut -c1-200)
-  if   grep -a -q -E "$LICENSE_PATTERN" "$1"; then L_RESULT=INFRA; why 'no license'
+  if   grep -a -E "$LICENSE_PATTERN" "$1" | grep -q -a -v '^## '; then L_RESULT=INFRA; why 'no license'
   elif [ "$L_SUMMARY" != 1 ];   then why 'no UVM summary: it crashed, timed out or the test did not start'
   elif [ "$L_TEST" != "$2" ];   then why "the test in the log is '%s', expected '%s'" "$L_TEST" "$2"
   elif [ "$L_FATAL" != 0 ];     then why 'UVM_FATAL=%s' "$L_FATAL"
@@ -374,23 +375,50 @@ read_log() {  # <log> <tc> <req ids> <source>: source is the name of the approve
     L_RESULT=PASS
   fi
 }
-req_count() {  # <log> <req> <source>: checks this checker made for this requirement, from the log
-  A="$2 $3" awk '{ sub(/\r$/, "") }
-    index($0, "[DV_COUNT] CHECKS_REQ " ENVIRON["A"] "=") { x = $0; sub(/.*CHECKS_REQ [^=]*=/, "", x); n = x + 0 }
-    END { print n + 0 }' "$1"
+req_count() {  # <log> <req> <source>: checks this checker made for this requirement, from the log. The source can be the full path of the checker (req_macros.svh)
+  A="[DV_COUNT] CHECKS_REQ $2 " S="$3" awk '(i = index($0, ENVIRON["A"])) {
+      x = substr($0, i + length(ENVIRON["A"])); i = index(x, "="); s = substr(x, 1, i - 1); t = "." ENVIRON["S"]
+      if (s == ENVIRON["S"] || (length(s) > length(t) && substr(s, length(s) - length(t) + 1) == t)) n[s] = substr(x, i + 1) + 0 }
+    END { for (s in n) sum += n[s]; print sum + 0 }' "$1"
 }
 
 checker_source() { yaml_get "$1" checker | one_line | awk '{ print ($1 == "in_test" ? "test" : $2) }'; }
 
-run_seed() {  # <tc> <seed> <target log> <req ids> <source>: runs, keeps the log, fills L_*
+# A kept log says at its beginning which requirements it is about, and at its end which ones were checked. "## " marks these lines, all others are the output of the command
+log_head() {  # <tc> <seed> <req ids> <source>
+  local r t s=$4; [ "$s" != test ] || s='the test itself'
+  printf '## Lines that start with ## were written by tools/common.sh, all others by the simulation\n'
+  case "$1" in      # tools/checker_test.sh
+    ct_*) s=''; printf '## Test of the checker %s on its own, the design takes no part. The errors it reports are results, shown as UVM_INFO: checker_tests/%s.result.md\n' "${1#ct_}" "${1#ct_}" ;;
+    *) printf '## Test case   : %s\n' "$1" ;;
+  esac
+  printf '## Requirements: %s\n' "${3% }"
+  for r in $3; do      # the text of the requirement, if it is in English
+    [ -f "req/$r.txt" ] || continue
+    t=$(one_line < "req/$r.txt" | awk "$AWK_TEXT"'{ print cut($0, 300) }'); printf '%s\n' "$t" | turkish > /dev/null || printf '##   %s: %s\n' "$r" "$t"
+  done
+  [ -z "$s" ] || printf '## Checked by  : %s\n' "$s"
+  printf '## Seed        : %s\n## Started     : %s\n' "$2" "$(now)"
+}
+log_tail() {  # <log> <req ids of the test case>. The numbers are those of the lines CHECKS_REQ
+  { printf '## Result      : %s%s\n' "$L_RESULT" "${L_REASON:+ ($L_REASON)}"
+    R=" $2 " awk '(i = index($0, "[DV_COUNT] CHECKS_REQ ")) { sub(/\r$/, ""); x = substr($0, i + 22); split(x, a, " "); i = index(a[2], "="); sub(/FAILED=/, "", a[3])
+        k = a[1] " by " substr(a[2], 1, i - 1); if (!(k in n)) o[++m] = k; n[k] = substr(a[2], i + 1); f[k] = a[3]; own[k] = index(ENVIRON["R"], " " a[1] " ") }
+      END { for (pass = 1; pass <= 2; pass++) for (i = 1; i <= m; i++) { k = o[i]; if ((pass == 1) != (own[k] > 0)) continue
+        printf "##   checked: %s, %d check(s), %d failed%s\n", k, n[k], f[k], (own[k] ? "" : " (not the subject of this test case)") } }' "$1"; } >> "$1.tail"
+  cat "$1.tail" >> "$1"; rm -f "$1.tail"
+}
+run_seed() {  # <tc> <seed> <target log> <req ids> <source> [<requirements for the head of the log>]: runs, keeps the log, fills L_*
   local cmd=${RUN_CMD//@TEST@/$1} log=${SIM_LOG//@TEST@/$1} wave=${WAVE_FILE//@TEST@/$1}
   cmd=${cmd//@SEED@/$2}; log=${log//@SEED@/$2}; wave=${wave//@SEED@/$2}
   if [ -n "$log" ]; then rm -f "$log"; fi
-  vm_run "$SIM_TIMEOUT" "$cmd" > "$3" 2>&1
+  log_head "$1" "$2" "${6:-$4}" "$5" > "$3"
+  vm_run "$SIM_TIMEOUT" "$cmd" >> "$3" 2>&1
   L_RC=$?
   if [ -n "$log" ] && [ -f "$log" ]; then cat "$log" >> "$3"; fi
   read_log "$3" "$1" "$4" "$5"
   if [ "$L_RC" = 124 ] && [ "$L_RESULT" != INFRA ]; then L_RESULT=FAIL; why 'did not end within %s seconds' "$SIM_TIMEOUT"; fi
+  log_tail "$3" "${6:-$4}"
   if [ -n "$wave" ] && [ -f "$wave" ]; then
     if [ "$L_RESULT" = PASS ]; then rm -f "$wave"; else mv "$wave" "${3%.log}.${wave##*.}"; fi
   fi
@@ -449,7 +477,7 @@ manifest() {  # <path pattern to leave out>
   # shellcheck disable=SC2086
   { find $RTL_DIRS $TB_DIRS -type f \( -name '*.sv' -o -name '*.svh' -o -name '*.v' -o -name '*.vh' -o -name '*.vhd' \
          -o -name '*.vhdl' -o -name '*.sva' \) -printf '%p %s %T@\n'
-    find tests prompt req vp .opencode tools ./*.sh AGENTS.md opencode.json opencode.jsonc Makefile checker_locks.csv -type f -printf '%p %s %T@\n'
+    find tests prompt req vp .opencode tools checker_tests ./*.sh AGENTS.md opencode.json opencode.jsonc Makefile checker_locks.csv fail_decisions.csv -type f -printf '%p %s %T@\n'
   } 2>/dev/null | grep -v -E "^(tests/rejected/[^ ]*|$1${GUARD_EXCLUDE:+|$GUARD_EXCLUDE}) " | sort -u
 }
 changed_outside() {  # <earlier manifest> <allowed path pattern>: files that changed without permission

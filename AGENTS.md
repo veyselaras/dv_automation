@@ -12,6 +12,8 @@ UVM verification project under DO-254 (DAL A/B/C). The AI writes, scripts measur
 - `vip_text/`: the documents of the VIP as text and a list of the names in its sources, made by `tools/vip.sh index`. Read single places, never a whole file
 - The library (`tools/library.sh`) is outside this project: accepted tests of all projects with their requirements. Scripts bring what is needed into the request, `log/<tc>/template.svh` and `code_drafts/library/`. A template shows a way, it is not a source of values
 - `code_drafts/`: drafts of infrastructure code, a person reviews them and moves them to their place
+- `checker_tests/`: lists of made-up packets and accesses that test a checker on its own, and their results. The lists are drafted below `checker_tests/draft/` and approved by a person
+- `fail_decisions.csv`: what the cause of earlier failures was, decided by a person. A hint, not a proof
 - `reviews/`, `log/`: written by scripts, not by hand
 
 ## Language
@@ -23,4 +25,5 @@ UVM verification project under DO-254 (DAL A/B/C). The AI writes, scripts measur
 - The RS is the only source of the expected behavior. The VP can be incomplete or wrong: if it says something else than the RS, the RS counts and the difference is reported. The RTL is not read, and no expected value is written from the RTL.
 - Do not make up a value, signal or class you do not know. Report it with `MISSING:`, `NOT FOUND:` or in `open_questions`.
 - RTL, testbench, checkers, scoreboards, scripts and requirement files are not changed.
+- The message of a check starts with the requirement it belongs to: `[<Req ID>] PASS ...` or `[<Req ID>] FAIL ...`. The log has to show what was checked.
 - Project information stays inside: nothing is sent to the web, to sharing services or to an external model.

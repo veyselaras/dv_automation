@@ -9,12 +9,23 @@ Everything the scripts, the common testbench layer and the generated tests write
 1. `tools/split_reqs.sh` reads the exported requirement specification (RS), `tools/split_vp.sh` the verification procedure (VP). The RS is the source; the VP says which test covers which requirement and can be incomplete or wrong. `vp/gaps.csv` lists the differences with their row: requirements that the VP does not have, IDs that are not in the RS, old requirement texts.
 2. `tools/draft.sh` drafts test cases (YAML) from the RS, with the VP as a guide for the steps. Requirements that are not in the VP get their test cases from the RS alone. `tools/yaml_check.sh` checks the drafts, `tools/trace.sh` lists what has to be added to the VP (`vp/update.csv`).
 3. `./approve.sh <tc>`: a person compares the requirement with the expected result and approves. No approval while a question is open.
-4. `./nightly.sh`: the model writes a test for each approved test case. Scripts check it for forbidden constructs and for its language, compile it and run it with several seeds.
+4. `./nightly.sh`: the model writes a test for each approved test case. Scripts check it for forbidden constructs and for its language, compile it and run it with several seeds. Failing tests with the same first error are put into one group, so that one cause is looked at once.
 5. `./packet.sh <tc>` builds the review packet from the test case, the code and the logs. It is not written by a model, except the section marked "not evidence".
 6. `./accept.sh` or `./reject.sh`: a person decides and the decision is recorded. `tools/independent.sh` records the review by another person.
 7. `tools/official_run.sh` runs the finished tests again on a baseline and keeps the logs in `official/`.
 
 A test counts as passed only if the UVM summary is in the log without errors, the right test ran, the approved checker made at least one check for the requirement of the test case, and nothing that this checker is configured to measure was left out.
+
+### A checker is tested before it is trusted
+
+A scoreboard or subscriber that notices nothing makes every test pass. Before it is locked, `tools/checker_test.sh "<checker>"` tests it on its own: made-up packets or bus accesses go into copies of it, the design and the VIP take no part. A sequence that follows the requirement must stay quiet, the same sequence with one thing wrong must give an error. The command `/test-checker` drafts the list of cases from the requirement alone (its agent cannot open the checker), a person approves the list, and everything after that is done by scripts. The script reports limits of the requirement text that the list does not try on both sides. `tools/lock.sh` refuses a scoreboard or subscriber without a passed test of exactly this file; `--untested` locks it anyway, the record and the review packet then say so.
+
+### Which log checked which requirement
+
+- Every message of a check starts with its requirement: `[REQ-DEMO-006] PASS ...` or `[REQ-DEMO-006] FAIL ...`. The first check of a requirement by a checker is always shown (`FIRST_CHECK`), also if the messages of passed checks are hidden.
+- A kept log says at its beginning which test case and requirement it is about, and at its end which requirements were checked, by which checker, how often, and how many checks failed. Lines that start with `## ` are written by the script, all others by the simulation.
+- `tools/req_log.sh` makes the list of all logs and requirements (`log/req_log.csv`), with the requirements that no log checks. It also reads the logs of an existing regression. An official run has its own list next to its logs, and the trace matrix names the logs of each requirement.
+- Checkers that already exist: the command `/add-req-ids <file>` proposes which message belongs to which requirement, `tools/req_ids.sh <file>` shows this next to the requirement texts and, after a yes, puts the IDs into the messages (`tb/dv_common/req_macros.svh`). The script changes only the messages and counts the checks that pass; conditions, limits and expected values stay as they are.
 
 The model knows neither the project nor its VIP. `tools/vip.sh` makes the documents, sources and examples of the VIP searchable: the model looks up what its task needs, reads only that page and writes the source next to it (project code first, then the installed VIP, then the document). What it does not find is listed as `NOT FOUND`.
 
@@ -46,14 +57,18 @@ RS, VP, test cases, the library and VIP documents stay inside: before any text g
 | `packet.sh` | Review packet |
 | `tools/split_reqs.sh`, `split_vp.sh` | Read the exported RS and VP (CSV), compare them. Without column names they show the first rows |
 | `tools/draft.sh`, `yaml_check.sh` | Test cases from the RS; `--not-in-vp`: only what the VP does not have, `--review-vp`: does a test of the VP verify its requirements |
+| `tools/checker_test.sh`, `checker_test.awk` | Test of a scoreboard or subscriber on its own, from a list of cases that a person approved |
 | `tools/lock.sh`, `independent.sh`, `official_run.sh` | Lock of the checkers, independent review, official run |
+| `tools/req_log.sh`, `req_log.awk` | Which log checked which requirement: `log/req_log.csv`. `<Req ID>` or `<test>` shows it on the screen, `<folder>` reads other logs |
+| `tools/req_ids.sh`, `req_ids.awk` | Puts the requirement IDs into the messages of an existing checker |
+| `tools/triage.sh`, `triage.awk` | Groups failing tests by their first error, also logs of other simulations (`tools/triage.sh <folder>`). `decide` stores the cause a person found, it is shown when the same error comes again. The messages need no label: UVM prints the file and the full name of the component |
 | `tools/trace.sh`, `weekly.sh` | Trace matrix, rows to add to the VP, weekly figures |
 | `tools/lang_check.sh` | Finds text that is not in English in evidence and testbench |
 | `tools/vip.sh` | `index`: documents below `VIP_DIRS` (HTML, PDF, text) as text with their pages, names in the sources. `find <words>`: pages, definitions, lines of the examples; HTML comes before PDF if both have it. `class <name>`: its fields and functions |
 | `tools/library.sh`, `library.awk` | Memory for all projects: without an argument what is in it, `show <interface>` the versions and their differences, `compare` this RS with it (`req/library.csv`), `import` / `remember` old projects, `keep` the checker files of a version, `rename` |
 | `tools/scan_vip.sh`, `scan_old.sh`, `fail_digest.sh` | Read-only: classes of a VIP folder, inventory of old tests, digest of a failure |
-| `tb/dv_common/` | Common layer: test tasks, scoreboard and packet subscriber base classes, check counters |
-| `.opencode/` | 4 agents with their permissions, 21 commands (prompts), 1 skill |
+| `tb/dv_common/` | Common layer: test tasks, scoreboard and packet subscriber base classes, check counters, test of a checker, messages with a requirement ID for existing checkers |
+| `.opencode/` | 4 agents with their permissions, 23 commands (prompts), 1 skill |
 | `prompt/` | Tasks and constants a test may use; template (`tc_template.yaml`) and example of a test case; `convert_template.sh` for lists with an unusual layout |
 | `docs/sample_review_packet.md` | A review packet from the example project |
 | `example_project/` | A made-up timer to try the flow, with an RS and a VP that has mistakes on purpose |
@@ -78,8 +93,11 @@ OpenCode V2 is needed: V1 ignores the permission files, the scripts do not start
 
 | Tried | Not tried |
 | --- | --- |
-| Scripts: 226 checks with a fake log and a fake model (bash 5.2; gawk, mawk, busybox awk) | Questa, a real Questa log, the Makefile of a real project, bash 4.2 to 4.4 |
+| Scripts: 291 checks with a fake log and a fake model (bash 5.2; gawk, mawk, busybox awk) | Questa, a real Questa log, the Makefile of a real project, bash 4.2 to 4.4 |
 | Common layer and example tests: simulated with UVM 2020 (Verilator), compiled without errors with UVM 1.1d and 1.2 (slang) | Connection to a commercial VIP |
+| Test of a checker, real simulation: the scoreboard and the subscriber of the example pass 8 of 8 cases each. Three subscribers that were broken on purpose fail (upper limit too wide; a masked byte and a forgotten duration; a wrong constant) | A checker that takes the item of a commercial VIP |
+| Requirement IDs in existing checkers (`req_ids.sh`): 3,919 messages in 1,062 files of two open-source UVM testbenches, compared with a real parser: apart from the messages and the counting the code is the same. 35 messages in many styles of checks, simulated with all 625 combinations of their inputs: same errors, same order of statements | Checkers of a real project |
+| Grouping of failures: two made-up sets of 880 causes each, messages without labels. No group ever held two causes. In the set that was written after the script, 34 causes were split into several groups at first, after a correction none | Logs of a real regression |
 | Packet subscriber: 29 cases (late, early, corrupted, missing, extra, never sent, reset in the middle, wrong time unit...) | Real traffic with long periods |
 | `vip.sh`: 25 questions to the HTML reference of UVM 1.2 (right page among the first three 24 times), 3 PDF manuals (140 pages), a made-up manual in 9 HTML layouts (no sentence lost, right page first in 108 of 108 searches), class references of Doxygen and Javadoc | Documents of a commercial VIP |
 | Library: recognizes 34 of 37 made-up requirements that were not used to build it (the other 3 are known ones that it calls new), 25 pairs that differ in one sign, value or word are never called the same, 500 requirements against 2,000 texts in 4 to 26 s. Three projects one after the other with real simulation: the tests of the third came from the library, without a model | Real requirements of several projects |

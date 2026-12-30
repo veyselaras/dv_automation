@@ -187,3 +187,11 @@ for tc in "$@"; do
   if [ "$stop_time" -gt 0 ] && [ "$(date +%s)" -ge "$stop_time" ]; then note 'it is %s, the rest stays where it is' "$STOP_AT"; break; fi
   process "$tc"
 done
+# The failing tests by their first error, so that one cause is looked at once
+if ls tc/fail/*.yaml tc/not_compiled/*.yaml > /dev/null 2>&1; then
+  tools/triage.sh | grep . > log/triage.txt
+  if [ "$(ls tc/fail/*.yaml tc/not_compiled/*.yaml 2>/dev/null | wc -l)" -gt 1 ] || grep -q 'earlier decision' log/triage.txt; then
+    while IFS= read -r l; do note '%s' "$l"; done < <(paste -d "$SEP" log/triage.txt <(FORCE_UI=1 tools/triage.sh | grep .))
+  fi
+fi
+tools/req_log.sh > /dev/null 2>&1      # log/req_log.csv: which log checked which requirement

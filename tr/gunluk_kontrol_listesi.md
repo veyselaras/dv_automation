@@ -6,7 +6,7 @@
 - [ ] **forbidden**: `log/<tc>/check.txt`. Modelin hatasıysa `./reject.sh <tc> R9 "..."`. Force gerçekten gerekiyorsa task'ı wrapper'a sen yaz, gerekçesini ve Req ID'sini kilit notuna geç.
 - [ ] **missing**: `log/<tc>/missing.txt`. Task ya da sabiti ekle, `tools/lock.sh common "..." <dosya>`, sonra `mv tc/missing/<tc>.yaml tc/approved/`.
 - [ ] **not_compiled**: `log/<tc>/compile.txt`. Küçük hatayı elle düzelt, `./nightly.sh --rerun <tc>`. Aynı hata 2 testte varsa skill'e kural olarak yaz.
-- [ ] **fail**: OpenCode'da `/analyze-fail <tc>`, sonra kararı sen ver:
+- [ ] **fail**: özetin sonunda kalan testler ilk hatalarına göre gruplu (`G1: 4 test ...`). Her gruptan bir teste bak: OpenCode'da `/analyze-fail <tc>`, sonra kararı sen ver:
 
 | Karar | Yapılacak |
 | --- | --- |
@@ -15,6 +15,8 @@
 | Checker hatası | `./reject.sh <tc> R8`, checker'ı düzelt, kilitle, onu kullanan bütün testleri yeniden koş |
 | Requirement sorunu | `./reject.sh <tc> R2 "..."`, soruyu requirement sahibine gönder |
 | Beklenen değer yanlış | `./reject.sh <tc> R1 "..."`. Değeri sırf test geçsin diye değiştirme |
+
+- [ ] Sebebi bulunca kaydet: `tools/triage.sh decide G1 rtl "Reset value of PERIOD is wrong, DR-12"` (sınıflar: `rtl`, `test`, `checker`, `requirement`, `infrastructure`). Aynı hata tekrar gelince yanında bu not çıkar. Sadece nottur, testi geçirmez.
 
 Tırnak içindeki açıklama kayda giriyor: İngilizce yaz, script Türkçeyi kabul etmez.
 
@@ -33,7 +35,7 @@ Paketteki 4 maddenin Türkçesi: beklenen sonuç requirement'tan geliyor · uyar
 - [ ] Her taslak için `/tc-audit <tc>`. `VP DIFFERENCE` yazan soruda RS'e bak: RS haklıysa VP'yi düzelt, sonra `open_questions` alanını boşalt.
 - [ ] `req/library.csv` (kütüphane açıksa): hangi ister tanıdık, hangisi `NEW`, tanıdıkların farkı ne.
 - [ ] Açık soruları gönder, cevaplananları `./approve.sh <tc>` ile onayla.
-- [ ] `waiting_checker` boş değilse checker'ı yaz, dene, kilitle.
+- [ ] `waiting_checker` boş değilse checker'ı yaz, `/test-checker <isim> <Req ID'ler>` ile sınama listesini çıkar, `tools/checker_test.sh "subscriber <isim>"` ile dene, geçince kilitle.
 
 ## Akşam, çıkmadan
 
@@ -44,6 +46,7 @@ Paketteki 4 maddenin Türkçesi: beklenen sonuç requirement'tan geliyor · uyar
 ## Haftada bir
 
 - [ ] `tools/weekly.sh`, `/summarize-rejects`. Beğendiğin kuralı skill'e ekle, `version` değerini 1 artır.
+- [ ] `tools/req_log.sh`: hiçbir log'da kontrol edilmeyen requirement kaldı mı? Liste `log/req_log.csv`: hangi log hangi requirement'ı kaç kez kontrol etmiş.
 - [ ] `tools/trace.sh`: test case'i olmayan requirement kaldı mı? `vp/update.csv` satırlarını VP'ye işle.
 - [ ] RS ya da VP güncellendiyse yeni CSV'yi yeniden oku (`split_reqs.sh`, `split_vp.sh`). Etkilenen test case'leri script yazar.
 - [ ] `tools/lang_check.sh`: kanıtta Türkçe kalmış mı?

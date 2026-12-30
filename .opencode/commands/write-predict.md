@@ -23,6 +23,6 @@ Rules:
 - For undefined addresses, writes to read-only registers and reserved bits do what the text says. If it does not say it, ask.
 - Comments and messages are in English.
 
-At the end write: 5 access sequences to try by hand before the lock, with the expected value of each (for example "write 0x1FFFF to PERIOD, read: 0xFFFF expected").
+At the end write the next steps: move the file to its place, connect it, then test it on its own before the lock: `/test-checker $1 $2`.
 
 Answer in Turkish.

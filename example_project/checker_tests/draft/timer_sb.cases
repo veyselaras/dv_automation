@@ -1,0 +1,54 @@
+checker: scoreboard timer_sb
+requirements: REQ-DEMO-001 REQ-DEMO-004
+
+case: PERIOD reads back what was written
+req: REQ-DEMO-001
+expect: quiet
+write: ADDR_PERIOD = 0x1234
+read: ADDR_PERIOD = 0x1234
+
+case: PERIOD reads back another value
+req: REQ-DEMO-001
+expect: error
+why: bits [15:0] are readable and writable
+write: ADDR_PERIOD = 0x1234
+read: ADDR_PERIOD = 0x1235
+
+case: bits [31:16] read zero
+req: REQ-DEMO-001
+expect: quiet
+write: ADDR_PERIOD = 0xABCD1234
+read: ADDR_PERIOD = 0x1234
+
+case: bits [31:16] keep the written value
+req: REQ-DEMO-001
+expect: error
+why: bits [31:16] shall always read 0
+write: ADDR_PERIOD = 0xABCD1234
+read: ADDR_PERIOD = 0xABCD1234
+
+case: a reset clears PERIOD
+req: REQ-DEMO-001
+expect: quiet
+write: ADDR_PERIOD = 0x55
+reset:
+read: ADDR_PERIOD = 0x0
+
+case: PERIOD keeps its value after a reset
+req: REQ-DEMO-001
+expect: error
+why: it shall be 0 after reset
+write: ADDR_PERIOD = 0x55
+reset:
+read: ADDR_PERIOD = 0x55
+
+case: undefined address gives an error response
+req: REQ-DEMO-004
+expect: quiet
+read: 0x40 = 0x0 | error
+
+case: undefined address answers with ok
+req: REQ-DEMO-004
+expect: error
+why: an access to another address shall return an error response
+read: 0x40 = 0x0

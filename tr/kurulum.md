@@ -25,8 +25,9 @@ Model ayarı: `opencode.example.json` dosyasını `opencode.json` yap, sunucu ad
 4. `prompt/tasks.svh` içinden, projende yazılmamış primitifi kullanan satırları sil. Kendi örneklerini koyunca `tests/examples/` altındaki üç dosyayı da sil, uydurma projeye aitler.
 5. Derleme çıktısı (`work`) paylaşımlı klasörde değil, VM'in kendi diskinde olsun. Şu an nerede olduğunu `/find-settings` söyler.
 6. Paket gönderen arayüzler: `tools/scan_vip.sh <vip klasörü> <mevcut subscriber>` VIP'nin alanlarını ve zaman fonksiyonlarını listeler. Sonra ya `/adapt-subscriber` (mevcut kod kalır, eksikleri kapanır) ya da `/write-adapter` ve `/write-subscriber` (yeni subscriber).
-7. Mevcut testbench'inde Türkçe mesaj ve yorum var mı: `tools/lang_check.sh tb tests`. Bulduklarını çevir, log'a onlar da basıyor.
-8. Bitince kilitle: `tools/lock.sh common "review <no>" tb/dv_common/*.sv* <base test>`
+7. Mevcut checker'larının log'unda hangi requirement'ı kontrol ettiği yazmıyorsa: OpenCode'da `/add-req-ids <dosya>`, sonra terminalde `tools/req_ids.sh <dosya>`. Model sadece "bu mesaj hangi requirement'ın" listesini çıkarır, listeyi sen onaylarsın, mesajları script değiştirir: `` `uvm_error(get_full_name(), ...) `` satırı `[REQ-...] FAIL ...` diye basmaya başlar, geçen kontroller sayılır. Koşul, limit ve beklenen değer aynen kalır. Bir kez de kendi base test'inin `report_phase`'ine `dv_common_pkg::dv_counter::report();` satırını ekle: her requirement'ın sayıları log'un sonuna yazılır.
+8. Mevcut testbench'inde Türkçe mesaj ve yorum var mı: `tools/lang_check.sh tb tests`. Bulduklarını çevir, log'a onlar da basıyor.
+9. Bitince kilitle: `tools/lock.sh common "review <no>" tb/dv_common/*.sv* <base test>`
 
 ## 3. VIP dokümanları
 
@@ -72,7 +73,11 @@ Onay, derleme, koşu ve inceleme dördünde de aynıdır. Kütüphanede birden �
 | `tools/split_reqs.sh <rs.csv>` | RS'i okur: her requirement `req/<ID>.txt`, bütün satırlar (arayüz ve register tanımları da) `req/rows.tsv`. Sütun adı vermezsen ilk satırları gösterir |
 | `tools/split_vp.sh <vp.csv>` | VP'yi okur, RS ile karşılaştırır: `vp/gaps.csv`. Testlerin metni `vp/<test>.txt` |
 | `tools/draft.sh`, `yaml_check.sh` | RS'ten YAML. `--not-in-vp`: sadece VP'de olmayanlar, `--review-vp`: VP'deki test requirement'ını gerçekten doğruluyor mu |
-| `tools/lock.sh`, `independent.sh`, `official_run.sh` | Checker kilidi, bağımsız review kaydı, resmi koşu |
+| `tools/checker_test.sh "<checker>"` | Checker'ı tek başına sınar: uydurma paketleri ya da erişimleri doğrudan checker'a verir, DUT ve VIP yok. Doğru dizide susmalı, tek şeyi bozuk dizide hata vermeli. Listeyi `/test-checker` çıkarır, sen onaylarsın |
+| `tools/lock.sh`, `independent.sh`, `official_run.sh` | Checker kilidi (scoreboard ve subscriber önce sınamayı geçmeli), bağımsız review kaydı, resmi koşu |
+| `tools/req_log.sh` | Hangi log hangi requirement'ı kontrol etmiş: `log/req_log.csv`. `tools/req_log.sh <Req ID>` ekranda gösterir, `tools/req_log.sh <klasör>` eski regresyonunun log'larını okur |
+| `tools/req_ids.sh <dosya>` | Mevcut checker'ın mesajlarına requirement ID'sini yazar (bölüm 2, madde 7) |
+| `tools/triage.sh` | Kalan testleri ilk hatasına göre gruplar, `tools/triage.sh <klasör>` başka koşuların log'larını. `decide G1 rtl "..."` bulduğun sebebi saklar |
 | `tools/trace.sh`, `weekly.sh` | Trace matrisi, VP'ye eklenecek satırlar (`vp/update.csv`), haftalık ölçüm |
 | `tools/lang_check.sh [klasör]` | Kanıtta, testbench'te ya da log'da kalan Türkçeyi satırıyla gösterir. Argümansız: hepsi |
 | `tools/vip.sh` | VIP dokümanlarını ve kaynaklarını aranabilir yapar: `index`, `find <kelime>`, `class <sınıf>`. Aynı aramayı elle sen de yapabilirsin |
@@ -80,8 +85,8 @@ Onay, derleme, koşu ve inceleme dördünde de aynıdır. Kütüphanede birden �
 | `tools/scan_vip.sh` | VIP klasöründen transaction sınıflarını, zaman fonksiyonlarını ve zaman birimini çıkarır. Sadece okur |
 | `tb/dv_common/base_packet_subscriber.svh` | Sabit paket: içerik, periyot, ilk paket, paket süresi. Projede sadece `setup()` yazılır |
 | `tb/dv_common/packet_watchdog.svh` | Hiç gelmeyen paketi yakalar, mevcut subscriber'a da eklenir |
-| `.opencode/` | 4 agent, 21 komut (hazır promptlar), `uvm-test` skill'i |
-| `tr/rehber.md` | İçeride yapılacaklar sırayla, öneriler, 21 promptun metni |
+| `.opencode/` | 4 agent, 23 komut (hazır promptlar), `uvm-test` skill'i |
+| `tr/rehber.md` | İçeride yapılacaklar sırayla, öneriler, 23 promptun metni |
 | `tr/gunluk_kontrol_listesi.md` | Günlük akış, 1 sayfa |
 | `prompt/tc_template.yaml` | Test case şablonu: alanlar, kim doldurur, biçim kuralları |
 | `prompt/convert_template.sh` | Düzeni farklı CSV'yi çeviren script'in şablonu, `/csv-script` bunu kullanır |
@@ -95,7 +100,8 @@ svn add --depth empty log && svn propset svn:ignore '*' log    # klasör girer, 
 svn propset svn:ignore generated_list.svh tests                # nightly.sh sürekli yeniden yazar
 svn propset svn:needs-lock '*' <kilitli checker dosyaları>     # çalışma kopyasında salt okunur olur
 # günlük commit
-svn add --force -q tc tests reviews req vp checker_locks.csv
+svn add --force -q tc tests reviews req vp checker_locks.csv checker_tests
+[ -f fail_decisions.csv ] && svn add --force -q fail_decisions.csv
 svn add --force -q log/accepted.csv log/independent_review.csv log/rejected.csv   # karar kayıtları
 svn status | awk '/^!/ { print $2 }' | xargs -r svn rm -q
 svn commit -m "tc_demo_001_01: REQ-DEMO-001 accepted"
@@ -123,6 +129,8 @@ tools/split_vp.sh vp.csv Test Requirement      # VP'de bilerek hata var: eksik r
 
 ```bash
 tools/lock.sh "sva a_irq" "trial" tb/demo_sva.sv
+tools/checker_test.sh "scoreboard timer_sb"      # liste hazır: oku, onayla, checker tek başına sınanır
+tools/checker_test.sh "subscriber status_sub"
 tools/lock.sh "scoreboard timer_sb" "trial" tb/demo_env.svh
 tools/lock.sh "subscriber status_sub" "trial" tb/demo_env.svh
 ```
@@ -131,9 +139,12 @@ tools/lock.sh "subscriber status_sub" "trial" tb/demo_env.svh
 
 | Denendi | Denenmedi |
 | --- | --- |
-| Script'ler: sahte log ve sahte modelle 226 kontrol (bash 5.2; gawk, mawk, busybox awk) | Senin Makefile'ın, Questa 2020.1 ve 2025, gerçek Questa log'u |
+| Script'ler: sahte log ve sahte modelle 291 kontrol (bash 5.2; gawk, mawk, busybox awk) | Senin Makefile'ın, Questa 2020.1 ve 2025, gerçek Questa log'u |
 | CSV okuma: 144 uydurma dosya Python'un okuyucusuyla karşılaştırıldı; 68 farklı ID yazımı (aralık, kısaltma, yazım hatası); 3000 requirement ve 6000 VP satırı | Senin RS ve VP dosyaların |
 | SV dosyaları ve örnek testler: UVM 2020 ile gerçek simülasyon (Verilator), UVM 1.1d ve 1.2 ile hatasız derleme (slang) | QVIP bağlantısı, eski bash (4.2-4.4) |
+| Checker sınaması, gerçek simülasyonla: örnek projenin scoreboard'u ve subscriber'ı 8 durumun 8'ini geçti. Bilerek bozduğum üç subscriber kaldı (üst limit geniş; maskelenmiş byte ve unutulmuş süre; yanlış sabit) | QVIP'nin kendi transaction'ını alan checker |
+| Mevcut checker'a Req ID ekleme (`req_ids.sh`): iki açık kaynak UVM testbench'inin 1.062 dosyasında 3.919 mesaj, gerçek bir ayrıştırıcıyla karşılaştırma: mesajlar ve sayaç dışında kod aynı kaldı. 35 mesajlık, farklı yazım biçimlerinden oluşan bir sınıf 625 girdi kombinasyonuyla simüle edildi: hatalar ve çalışan satırlar aynı | Senin checker'ların |
+| Fail gruplama: 880'er sebepli iki uydurma set, etiketsiz mesajlar. Hiçbir grupta iki farklı sebep çıkmadı. Script'ten sonra yazdığım sette 34 sebep önce birden çok gruba bölündü, düzeltince hiçbiri | Senin regresyon log'ların |
 | Paket subscriber'ı: 29 durum (geç, erken, bozuk, eksik, fazla, hiç gelmeyen, reset ortasında, yanlış zaman birimi...) | Uzun periyotlu gerçek trafik |
 | `vip.sh`: UVM 1.2'nin HTML referansına 25 soru (24'ünde doğru sayfa ilk üçte), 3 PDF kılavuz (140 sayfa), uydurma bir kılavuzun 9 farklı HTML düzeni (kayıp cümle yok, 108 aramanın hepsinde doğru sayfa ilk sırada), Doxygen ve Javadoc sınıf referansları | QVIP'nin gerçek dokümanları |
 | Kütüphane: geliştirirken kullanmadığım 37 uydurma isterin 34'ünü doğru sınıfa koydu (kalan 3'ü benzerdi, yeni dedi); tek işareti, değeri ya da kelimesi farklı 25 çiftin hiçbirine yanlışlıkla aynı demedi; 500 ister, 2000 metne karşı 4-26 saniye. Üç proje art arda gerçek simülasyonla: üçüncünün testleri modele sorulmadan kütüphaneden geldi ve geçti | Senin projelerinin gerçek isterleri |

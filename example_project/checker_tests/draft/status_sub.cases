@@ -1,0 +1,61 @@
+checker: subscriber status_sub
+requirements: REQ-DEMO-006 REQ-DEMO-007
+
+case: right packets, period just inside both limits
+req: REQ-DEMO-006
+expect: quiet
+why: 2 us +/-5 % is 1.9 us to 2.1 us
+packet: A5 01 3C E2 | after 2.09 us | lasts 0.15 us
+packet: A5 01 3C E2 | after 2.09 us | lasts 0.15 us
+packet: A5 01 3C E2 | after 1.91 us | lasts 0.19 us
+
+case: period just above the upper limit
+req: REQ-DEMO-006
+expect: error
+why: 2.11 us is more than 2.1 us
+packet: A5 01 3C E2 | after 2.09 us | lasts 0.15 us
+packet: A5 01 3C E2 | after 2.11 us | lasts 0.15 us
+packet: A5 01 3C E2 | after 1.91 us | lasts 0.19 us
+
+case: period just below the lower limit
+req: REQ-DEMO-006
+expect: error
+why: 1.89 us is less than 1.9 us
+packet: A5 01 3C E2 | after 2.09 us | lasts 0.15 us
+packet: A5 01 3C E2 | after 2.09 us | lasts 0.15 us
+packet: A5 01 3C E2 | after 1.89 us | lasts 0.19 us
+
+case: first packet too late
+req: REQ-DEMO-006
+expect: error
+why: it shall start within 2.1 us after the end of reset
+packet: A5 01 3C E2 | after 2.12 us | lasts 0.15 us
+packet: A5 01 3C E2 | after 2.09 us | lasts 0.15 us
+packet: A5 01 3C E2 | after 1.91 us | lasts 0.19 us
+
+case: third byte wrong
+req: REQ-DEMO-006
+expect: error
+why: the packet is constant
+packet: A5 01 3D E2 | after 2.09 us | lasts 0.15 us
+packet: A5 01 3C E2 | after 2.09 us | lasts 0.15 us
+packet: A5 01 3C E2 | after 1.91 us | lasts 0.19 us
+
+case: packet stops coming
+req: REQ-DEMO-006
+expect: error
+why: it has to come every 2 us
+packet: A5 01 3C E2 | after 2.09 us | lasts 0.15 us
+packet: A5 01 3C E2 | after 2.09 us | lasts 0.15 us
+wait: 10 us
+
+case: short packet
+req: REQ-DEMO-007
+expect: quiet
+packet: A5 01 3C E2 | after 2.0 us | lasts 195 ns
+
+case: packet too long
+req: REQ-DEMO-007
+expect: error
+why: at most 200 ns
+packet: A5 01 3C E2 | after 2.0 us | lasts 210 ns

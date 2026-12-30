@@ -54,6 +54,8 @@ for s in "$d"/seed_*.log; do
   as_utf8 "$s" | turkish > "$tmp/tr" && warn "$(basename "$s"): $(wc -l < "$tmp/tr") line(s) are not in English, the first is line $(head -1 "$tmp/tr" | cut -d: -f1). List them with: tools/lang_check.sh $s"
 done
 yaml_filled "$y" reject_note && warn "Earlier reject note: $(yaml_get "$y" reject_note | one_line)"
+csv_read checker_locks.csv 2>/dev/null | awk -F'\t' -v a="$(yaml_get "$y" checker | one_line)" '$1 == a && $6 ~ /^NOT TESTED ON ITS OWN/ { f = 1 } END { exit !f }' &&
+  warn "The approved checker was locked without a test of its own, see its evidence note in section 4"
 left=$(lib_leftover "$y" "$t"); [ -z "$left" ] || warn "Value(s) of the library template that are not in this test case are still in the code: $left"
 case "$(lib_short "$y")" in NEW*)
   warn "NEW: nothing like this requirement was seen before (library). The test is an own solution of its author, read it more closely than the others"

@@ -34,6 +34,10 @@ INTERFACES=''           # only if tools/library.sh compare puts requirements und
 LIBRARY_SIMILAR=60      # %: a requirement that has less in common with every text in the library is NEW
 LIBRARY_APPLY=2         # from this many accepted places on, a requirement with the same text gets its test without the model. 0: never
 
+CHECKER_RUN_CMD=''      # tools/checker_test.sh: only if a test without the environment is slow or does not start in the normal testbench. A command that
+                        # simulates the module dv_checker_top (tb/dv_common/dv_checker_top.sv in the compile list), with @TEST@ and @SEED@
+CHECKER_BASE='dv_checker_test'   # only if checkers take another type than packet_txn or bus_txn, see tb/dv_common/dv_checker_test.svh
+
 GUARD_EXCLUDE=''        # if the build itself writes files below rtl/ or tb/: a grep pattern, e.g. 'tb/gen/[^ ]*'
 
 # --- Language ---------------------------------------------------------------

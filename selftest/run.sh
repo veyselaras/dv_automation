@@ -43,11 +43,34 @@ tc tc_y_question draft in_test 'How long?'; refuses "approve: no approval while 
 tc tc_y_good draft; refuses "approve: no approval without a yes" 'Not approved' ./approve.sh tc_y_good
 echo y | ./approve.sh tc_y_good > "$G/last" 2>&1; state tc_y_good approved
 tc tc_y_sb draft 'scoreboard timer_sb'; echo y | ./approve.sh tc_y_sb > "$G/last" 2>&1; state tc_y_sb waiting_checker
-does "lock: the checker is locked" tools/lock.sh "scoreboard timer_sb" "review 12" tb/demo_env.svh; state tc_y_sb approved
-tools/lock.sh "subscriber other_sub" "review 13" tb/demo_env.svh > "$G/last"; has checker_locks.csv '"scoreboard timer_sb";"tb/demo_env.svh"' "lock: two checkers in one file are both locked"
-cp tb/demo_env.svh "$G/env"; echo '// changed' >> tb/demo_env.svh; tools/lock.sh "subscriber other_sub" "review 14" tb/demo_env.svh > "$G/last"; has "$G/last" 'the lock of scoreboard timer_sb in it is gone' "lock: after a change the other checker has to be locked again"
-cp "$G/env" tb/demo_env.svh; rm -f checker_locks.csv; tools/lock.sh "scoreboard timer_sb" "review 12" tb/demo_env.svh > /dev/null
+does "lock: the checker is locked" tools/lock.sh --untested "scoreboard timer_sb" "review 12" tb/demo_env.svh; state tc_y_sb approved
+tools/lock.sh --untested "subscriber other_sub" "review 13" tb/demo_env.svh > "$G/last"; has checker_locks.csv '"scoreboard timer_sb";"tb/demo_env.svh"' "lock: two checkers in one file are both locked"
+cp tb/demo_env.svh "$G/env"; echo '// changed' >> tb/demo_env.svh; tools/lock.sh --untested "subscriber other_sub" "review 14" tb/demo_env.svh > "$G/last"; has "$G/last" 'the lock of scoreboard timer_sb in it is gone' "lock: after a change the other checker has to be locked again"
+cp "$G/env" tb/demo_env.svh; rm -f checker_locks.csv; tools/lock.sh --untested "scoreboard timer_sb" "review 12" tb/demo_env.svh > /dev/null
 rm -f tc/approved/*.yaml tc/draft/*.yaml
+
+echo "== Test of a checker on its own"
+LOCKED=$(cat checker_locks.csv); printf 'The status interface shall send the packet A5 01 with a period of 2 us (+/-5%%).\n' > req/REQ-DEMO-006.txt
+rm -f checker_tests/draft/*.cases; C="subscriber status_sub"; ct() { echo "${2:-y}" | tools/checker_test.sh "${1:-$C}"; }
+refuses "lock: refused a checker without a test of its own" 'no passed test of this checker' tools/lock.sh "$C" "review 20" tb/demo_env.svh
+refuses "no list of cases yet: names the command that drafts it" '/test-checker status_sub' tools/checker_test.sh "$C"
+tools/checker_test.sh --form status_sub REQ-DEMO-006 > "$G/last"; has "$G/last" 'period of 2 us' "the model gets the requirement"; has "$G/last" 'packet: <items in hexadecimal>' "and the format of the list"; hasnt "$G/last" 'read: ADDR_X' "only the kind of steps this checker needs"
+cases() {  # <time of the late packet> <expectation>
+  printf 'checker: %s\nrequirements: REQ-DEMO-006\n\ncase: inside both limits\nreq: REQ-DEMO-006\nexpect: quiet\nwhy: 1.9 us to 2.1 us\npacket: A5 01 | after 2.09 us | lasts 0.1 us\npacket: A5 01 | after 1.91 us | lasts 0.1 us\n\ncase: just above the limit\nreq: REQ-DEMO-006\nexpect: %s\npacket: A5 01 | after 2.09 us | lasts 0.1 us\npacket: A5 01 | after %s | lasts 0.1 us\n' "$C" "$2" "$1"
+  printf '\ncase: just below the limit\nreq: REQ-DEMO-006\nexpect: error\npacket: A5 01 | after 2.09 us | lasts 0.1 us\npacket: A5 01 | after 1.89 us | lasts 0.1 us\n\ncase: stops coming\nreq: REQ-DEMO-006\nexpect: error\npacket: A5 01 | after 2.09 us | lasts 0.1 us\nwait: 10 us\n'; }
+D=checker_tests/draft/status_sub.cases; O=checker_tests/status_sub.result.md
+cases 1.91us error > "$D"; ct > "$G/last" 2>&1; has "$G/last" 'send the same, but one expects an error' "two cases that contradict each other are refused"
+cases 2.11 error > "$D"; ct > "$G/last" 2>&1; has "$G/last" 'line 15: a packet is written as' "a time without a unit is refused"
+cases '9 us' error > "$D"; ct "$C" n > "$G/last" 2>&1; has "$G/last" 'limit 2.1 us .*no error case just outside' "the limits are worked out from the text: a list that does not try them is reported"; has "$G/last" 'Not approved' "nothing runs without the approval of a person"
+cases '2.11 us' error > "$D"; ct > "$G/last" 2>&1; hasnt "$G/last" WARNING "a complete list has no warning"; has "$G/last" 'like 1, but: packet 2: after 1.91 -> 2.11 us' "the difference from the right sequence is shown"
+has "$O" 'Result \| PASS, 4 of 4 cases' "a checker that notices everything passes"; has checker_tests/status_sub.log '^## Test of the checker status_sub on its own, the design takes no part' "its log says that this is no test of the design"; has checker_tests/status_sub.cases '^approved_by: ' "the approval is in the list"; [ ! -f "$D" ] && [ ! -f tests/generated/ct_status_sub.svh ] && ok "the draft and the test are gone" || bad "the draft and the test are gone"
+does "lock: accepted after the test" tools/lock.sh "$C" "review 20" tb/demo_env.svh; has checker_locks.csv 'review 20; tested on its own: 4 of 4 cases' "the lock names the test"
+cp tb/demo_env.svh "$G/env"; echo '// changed' >> tb/demo_env.svh; refuses "lock: refused a file that is not the one that was tested" 'has changed since the checker was tested' tools/lock.sh "$C" "review 21" tb/demo_env.svh; cp "$G/env" tb/demo_env.svh
+echo deaf > log/fake_checker; tools/checker_test.sh "$C" > "$G/last" 2>&1 < /dev/null; has "$G/last" 'list was approved by' "an approved list is not asked again"; has "$G/last" 'MISSED +just above the limit' "a checker that misses one limit fails"; refuses "and cannot be locked" 'no passed test' tools/lock.sh "$C" "review 22" tb/demo_env.svh
+echo noisy > log/fake_checker; tools/checker_test.sh "$C" > "$G/last" 2>&1 < /dev/null; has "$G/last" 'FALSE ALARM inside both limits' "a checker that reports an error for a right sequence fails"
+echo other > log/fake_checker; tools/checker_test.sh "$C" > "$G/last" 2>&1 < /dev/null; has "$G/last" 'NOT PROVEN just above the limit' "an error for another requirement is no proof"; rm -f log/fake_checker
+sed -i 's/2.11 us/2.12 us/' checker_tests/status_sub.cases; tools/checker_test.sh "$C" > "$G/last" 2>&1 < /dev/null; has "$G/last" 'Not approved' "a list that was changed after the approval needs a new one"
+printf '%s\n' "$LOCKED" > checker_locks.csv; rm -f req/REQ-DEMO-006.txt
 
 echo "== Nightly run"
 for a in a_pass b_fail c_force d_zero e_nocompile f_missing h_nosummary i_otherreq j_othertest l_simerror m_pass2 n_pass3 o_pass4; do tc "tc_$a" approved; done
@@ -56,6 +79,16 @@ tc tc_s_deadsb approved 'scoreboard timer_sb'; tc tc_u_packet approved 'subscrib
 state tc_a_pass review; state tc_b_fail fail; state tc_c_force forbidden; state tc_d_zero fail; state tc_e_nocompile not_compiled
 state tc_f_missing missing; state tc_g_model approved; state tc_h_nosummary fail; state tc_i_otherreq fail; state tc_j_othertest fail; state tc_s_deadsb fail; state tc_k_byhand approved; state tc_l_simerror fail; state tc_u_packet review; state tc_v_onepacket fail
 has log/tc_v_onepacket/result.tsv 'never measured this for REQ-DEMO-001: period' "a test that saw one packet and never measured the period did not pass"
+has log/summary.txt '[0-9]+ failing test\(s\) in [0-9]+ group' "the summary has the failing tests in groups"
+tools/triage.sh > "$G/last"; has "$G/last" 'tests: tc_b_fail tc_d_zero' "the same first error is one group"; has log/groups.csv '"tc_h_nosummary";' "a crash is a group of its own"
+refuses "decide: refused an unknown class" 'unknown class' tools/triage.sh decide tc_b_fail bug "x"
+does "decide: the decision of a person is stored" tools/triage.sh decide tc_b_fail rtl "Reset value is wrong, DR-1"
+tools/triage.sh > "$G/last"; has "$G/last" 'earlier decision on this error, .*: rtl, Reset value is wrong, DR-1' "and shown when the error comes again"; state tc_b_fail fail
+tools/fail_digest.sh tc_d_zero > "$G/last"; has "$G/last" 'same first error in other tests: tc_b_fail' "the model learns which tests fail for the same reason"; has "$G/last" 'same message can have another cause' "and that an earlier decision is only a hint"
+mkdir "$G/logs"; i=0; for c in i2c_sub i2c_sub uart_sub; do i=$((i + 1)); printf '# UVM_INFO @ 0: reporter [RNTST] Running test old_%s...\n# UVM_WARNING tb/x_sub.svh(9) @ 5: uvm_test_top.env.%s [uvm_test_top.env.%s] late start\n# UVM_ERROR tb/x_sub.svh(84) @ %s000: uvm_test_top.env.%s [uvm_test_top.env.%s] period is %s us, limit 2.10 us\n# --- UVM Report Summary ---\n# UVM_ERROR :    1\n# UVM_FATAL :    0\n' "$i" "$c" "$c" "$i" "$c" "$c" "$i.31" > "$G/logs/$i.log"; done
+grep -v 'UVM_ERROR tb' "$G/logs/1.log" | sed 's/old_1/old_4/; s/ERROR :    1/ERROR :    0/' > "$G/logs/4.log"
+tools/triage.sh "$G/logs" > "$G/last"; has "$G/last" '4 log\(s\): 1 without an error, 3 with an error in 2 group' "logs of an existing regression, get_full_name() as ID: grouped by component and text"
+has "$G/last" 'uvm_test_top.env.i2c_sub \(x_sub.svh\)' "the component is named"; hasnt "$G/last" 'late start' "warnings are left out"
 has log/summary.txt 'tc_b_fail: fail \| 2/3' "fail: the summary names the failing seed"
 has log/tc_d_zero/result.tsv '0 checks' "0 checks did not pass"
 has log/tc_i_otherreq/result.tsv 'made no check for REQ-DEMO-001' "a test that measured another requirement did not pass"
@@ -106,11 +139,51 @@ rm -f tc/approved/*.yaml; tc tc_p_intruder approved; ./nightly.sh > "$G/last" 2>
 tc tc_r_license approved; ./nightly.sh > "$G/last" 2>&1; state tc_r_license approved; has log/summary.txt 'STOPPED: no license' "a missing license is not a failing test"
 echo '// touched' >> tb/demo_env.svh; ./nightly.sh > "$G/last" 2>&1; has log/summary.txt 'STOPPED: a locked file' "the run did not start after a locked checker changed"
 cp settings.sh "$G/settings"; sed -i 's/^OPENCODE=.*/OPENCODE=.\/old_oc/' settings.sh; printf '#!/bin/sh\necho 1.17.5\n' > old_oc; chmod +x old_oc
-tools/lock.sh "scoreboard timer_sb" "again" tb/demo_env.svh > /dev/null; ./nightly.sh > "$G/last" 2>&1; has log/summary.txt 'V1 ignores them' "did not start with OpenCode V1"
+tools/lock.sh --untested "scoreboard timer_sb" "again" tb/demo_env.svh > /dev/null; ./nightly.sh > "$G/last" 2>&1; has log/summary.txt 'V1 ignores them' "did not start with OpenCode V1"
 cp "$G/settings" settings.sh; rm -f old_oc
 
+echo "== Requirement IDs in the logs"
+l=log/tc_a_pass/seed_1.log; has $l '^## Requirements: REQ-DEMO-001$' "a log says at its beginning which requirement it is about"; has $l '^##   REQ-DEMO-001: The PERIOD register shall start at zero' "with its text"
+has $l '^## Result      : PASS$' "and at its end the result"; has $l '^##   checked: REQ-DEMO-001 by test, 6 check\(s\), 0 failed$' "and which requirement was checked, how often and by whom"
+has log/tc_i_otherreq/seed_1.log '^##   checked: REQ-DEMO-002 by test, 6 check\(s\), 0 failed \(not the subject' "a requirement that is not the subject of the test case is marked"
+tools/req_log.sh > "$G/last" 2>&1; has log/req_log.csv '"REQ-DEMO-001";"log/tc_a_pass/seed_1.log";"tc_a_pass";"1";"test";"6";"0";"PASS";"[0-9]+";"-";"yes";"counter"' "req_log: which log checked which requirement"
+has log/req_log.csv '"REQ-DEMO-005";"NO LOG"' "req_log: a requirement that no log checks"; has "$G/last" 'Failed check of REQ-DEMO-001: log/tc_b_fail/seed_2.log:[0-9]+' "req_log: names the line of a failed check"
+hasnt log/req_log.csv 'ct_status_sub' "req_log: the test of a checker does not count as a test of the design"
+tools/req_log.sh REQ-DEMO-001 > "$G/last" 2>&1; has "$G/last" 'tc_a_pass +log/tc_a_pass/seed_3.log:[0-9]+ +6 check' "req_log: the logs of one requirement"
+mkdir "$G/old"; o() { printf '# UVM_INFO @ 0: reporter [RNTST] Running test old_%s...\n# Sv_Seed = 77\n%b# --- UVM Report Summary ---\n# UVM_ERROR :    %s\n# UVM_FATAL :    0\n' "$1" "$2" "$3" > "$G/old/$1.log"; }
+U='tb/x.svh(9) @ 5: uvm_test_top.env.sub [uvm_test_top.env.sub]'; o named "# UVM_INFO $U REQ-DEMO-002 data ok\\n# UVM_INFO $U REQ-DEMO-002 data ok\\n" 0; o wrong "# UVM_INFO $U [REQ-DEMO-002] PASS a\\n# UVM_ERROR $U [REQ-DEMO-002] FAIL b\\n" 1; o silent "# UVM_INFO $U data ok\\n" 0
+o cut "# UVM_INFO tb/dv_common/dv_counter.svh(31) @ 5: reporter [DV_COUNT] FIRST_CHECK REQ-DEMO-002 uvm_test_top.env.sub\\n" 0
+tools/req_log.sh "$G/old" > "$G/last" 2>&1; has log/req_log_other.csv 'named.log";"old_named";"77";"uvm_test_top.env.sub";"2";"0";"PASS";.*"messages"' "req_log: logs of an existing regression, counted by the messages that name a requirement"
+has log/req_log_other.csv 'wrong.log";.*;"2";"1";"FAIL"' "req_log: with the failed one"; has log/req_log_other.csv 'cut.log";.*"1 or more"' "req_log: a log without totals does not claim a number"; has "$G/last" 'do not name any requirement: 1, for example: .*silent.log' "req_log: a log without a requirement is reported"
+cat > tb/old_sub.svh <<'END'
+class old_sub extends uvm_subscriber #(int);
+  function void write(int t);
+    `uvm_info(get_full_name(), "received", UVM_LOW)
+    if (t !== 5) `uvm_error(get_full_name(), "value wrong")
+    // REQ-DEMO-002
+    if (t > 9) begin
+      `uvm_error(get_full_name(), $sformatf("too large: %0d, max %0d", t, 9))
+    end
+    else
+      n_ok++;
+    case (t) 7: `uvm_error(get_full_name(), "seven") endcase
+  endfunction
+endclass
+END
+cp tb/old_sub.svh "$G/old_sub.keep"; L=code_drafts/old_sub.ids
+refuses "req_ids: names the command that makes the list" '/add-req-ids tb/old_sub.svh' tools/req_ids.sh tb/old_sub.svh
+tools/req_ids.sh --list tb/old_sub.svh REQ-DEMO-001 > "$G/last" 2>&1; has $L '^4: \? \| error \| if t !== 5 \| "value wrong"' "req_ids: the list has every message with its condition"; has $L '^7: REQ-DEMO-002 \| error \| if t > 9' "req_ids: an ID in a comment next to it is found"
+sed -i -e 's/^3: ?/3: -/' -e 's/^4: ?/4: REQ-DEMO-009/' $L; refuses "req_ids: refused an ID that is not in the list of requirements" 'req/REQ-DEMO-009.txt does not exist' tools/req_ids.sh tb/old_sub.svh
+sed -i -e 's/^4: REQ-DEMO-009/4: REQ-DEMO-001, REQ-DEMO-002/' $L; echo n | tools/req_ids.sh tb/old_sub.svh > "$G/last" 2>&1; has "$G/last" 'Not decided yet .*lines: 11' "req_ids: a line that is not decided is shown"; if cmp -s tb/old_sub.svh "$G/old_sub.keep"; then ok "req_ids: without a yes nothing changes"; else bad "req_ids: without a yes nothing changes"; fi
+echo y | tools/req_ids.sh tb/old_sub.svh > "$G/last" 2>&1; has tb/old_sub.svh '    if \(t !== 5\) `req_error\("REQ-DEMO-001 REQ-DEMO-002", get_full_name\(\), "value wrong"\) else `req_passed\("REQ-DEMO-001 REQ-DEMO-002"\)$' "req_ids: the message has the ID, the passed check is counted"
+has tb/old_sub.svh '^      begin `req_passed\("REQ-DEMO-002"\) n_ok\+\+; end$' "req_ids: also in front of a statement that is there"; has tb/old_sub.svh '`uvm_info\(get_full_name\(\), "received", UVM_LOW\)' "req_ids: other messages stay"; has "$G/last" 'dv_counter::report' "req_ids: says what is missing in the base test"
+sed -e '/^`include "req_macros.svh"$/d' -e 's/`req_error("[^"]*", /`uvm_error(/' -e 's/ else `req_passed("[^"]*")$//' -e 's/^      begin `req_passed("[^"]*") \(.*\) end$/      \1/' tb/old_sub.svh > "$G/back"; if cmp -s "$G/back" "$G/old_sub.keep"; then ok "req_ids: nothing else was changed"; else bad "req_ids: nothing else was changed"; fi
+rm -f tb/old_sub.svh
+
 echo "== Reports"
-tools/trace.sh > "$G/last" 2>&1; has log/trace.csv '"REQ-DEMO-005";"";"NO TEST CASE"' "trace: requirement without a test case"; has log/trace.csv 'tc_a_pass";"done".*3/3 passed.*B. Reviewer' "trace: finished line"
+tools/trace.sh > "$G/last" 2>&1; has log/trace.csv '"REQ-DEMO-005";"";"NO TEST CASE"' "trace: requirement without a test case"; has log/trace.csv 'tc_a_pass";"done".*3/3 passed.*B. Reviewer' "trace: finished line"; has log/trace.csv 'tc_a_pass";"done".*"log/tc_a_pass/seed_1.log \(6 checks\), log/tc_a_pass/seed_2.log \(6 checks\)' "trace: names the logs"
+mkdir "$G/bin"; printf '#!/bin/sh\necho 1234\n' > "$G/bin/svnversion"; printf '#!/bin/sh\necho "URL: svn://server/trunk"\n' > "$G/bin/svn"; chmod +x "$G/bin/svn" "$G/bin/svnversion"
+PATH="$G/bin:$PATH" tools/official_run.sh 1 2 > "$G/last" 2>&1; o=$(ls -d official/*_r1234 2>/dev/null | tail -1); has "$o/results.csv" '"tc_a_pass";"REQ-DEMO-001 ";"2";"PASS"' "official run: the results"; has "$o/req_log.csv" '"REQ-DEMO-001";"official/[^"]*/tc_a_pass_2.log";"tc_a_pass";"2";"test";"6";"0";"PASS"' "official run: which log checked which requirement, next to the logs"; has "$o/sha256.txt" 'req_log.csv' "official run: with its checksum"
 tools/weekly.sh > "$G/week" 2>&1; has "$G/week" 'Reject rate +: 80% \(4/5\)' "weekly: reject rate"; has "$G/week" 'Compiled at first try +: 9[0-9]%' "weekly: compile rate"; has log/rejected.csv '"fake/model";"[0-9]+-[0-9a-f]+";"1";"review"' "the reject record has the model and the skill version"
 
 echo "== Language"
@@ -136,7 +209,7 @@ if [ "$TR" = 1 ]; then
   refuses "lang_check: found the log line" 'seed_1.log: 1 line' tools/lang_check.sh log/tc_x_trlog
   tc tc_y_tr draft; sed -i "s/^  - PERIOD.*/  - $(sample expected)/" tc/draft/tc_y_tr.yaml; refuses "yaml_check: caught a field that is not in English" "'expected' is not in English" tools/yaml_check.sh tc/draft/tc_y_tr.yaml; rm -f tc/draft/tc_y_tr.yaml
   refuses "reject: refused an explanation that is not in English" 'write it in English' ./reject.sh tc_x_audtr R4 "$(sample reject_note)"
-  refuses "lock: refused a note that is not in English" 'write it in English' tools/lock.sh "scoreboard timer_sb" "$(sample lock_note)" tb/demo_env.svh
+  refuses "lock: refused a note that is not in English" 'write it in English' tools/lock.sh --untested "scoreboard timer_sb" "$(sample lock_note)" tb/demo_env.svh
   sed "1i // $(sample comment_letters)" tb/demo_sva.sv > tb/tr_sva.sv; refuses "lock: refused a file that is not in English" 'must be in English' tools/lock.sh "sva a_irq" "review 13" tb/tr_sva.sv; rm -f tb/tr_sva.sv
   sed -i -e 's/^- \[ \]/- [x]/' -e "s/^Reviewer notes:.*/Reviewer notes: $(sample packet_note)/" reviews/tc_x_audtr.md; refuses "accept: refused a note that is not in English" 'not in English' ./accept.sh tc_x_audtr
   sed -i "s/^Reviewer notes:.*/Reviewer notes: looked at the waveform/" reviews/tc_x_audtr.md; does "accept: accepted it with an English note" ./accept.sh tc_x_audtr

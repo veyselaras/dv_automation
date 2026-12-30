@@ -4,6 +4,8 @@
 #   <checker>: exactly as in the checker field of the test case, e.g. "sva a_irq" or "scoreboard timer_sb".
 #   For the common layer and the wrapper: common
 #   Evidence note: how you know that the checker works (review number, cases tried by hand...).
+#   A scoreboard or subscriber needs a passed test of its own first (tools/checker_test.sh), of exactly this file.
+# lock.sh --untested "<checker>" "<why it cannot be tested on its own, and what was done instead>" <file...>
 # lock.sh --check
 #   Has a locked file changed? nightly.sh calls this at the start of every run.
 . "$(dirname "$0")/common.sh"
@@ -19,7 +21,8 @@ if [ "${1:-}" = --check ]; then
   exit "$bad"
 fi
 
-[ $# -ge 3 ] || die 'Usage: %s' 'tools/lock.sh "<checker>" "<evidence note in English>" <file...>'
+untested=0; [ "${1:-}" != --untested ] || { untested=1; shift; }
+[ $# -ge 3 ] || die 'Usage: %s' 'tools/lock.sh [--untested] "<checker>" "<evidence note in English>" <file...>'
 name=$(printf '%s' "$1" | one_line); evidence=$2; shift 2
 printf '%s' "$name" | grep -q -x -E 'common|(scoreboard|sva|subscriber) [A-Za-z0-9_]+' || die "invalid checker '%s'. Use: common, scoreboard <name>, sva <name>, subscriber <name>" "$name"
 [ -n "${evidence// /}" ] || die 'the evidence note cannot be empty'
@@ -29,6 +32,20 @@ for f in "$@"; do
   text=$(as_utf8 "$f" | turkish | head -5)
   [ -z "$text" ] || { printf '%s\n' "$text"; die 'a locked file is evidence and must be in English: %s. If a word is a name in the design, add it to LANG_ALLOW in settings.sh' "$f"; }
 done
+case "$name" in
+  scoreboard*|subscriber*)
+    if [ "$untested" = 1 ]; then evidence="NOT TESTED ON ITS OWN: $evidence"; else
+      result="checker_tests/${name#* }.result.md"; tested=0
+      grep -q '^| Result | PASS' "$result" 2>/dev/null || die 'there is no passed test of this checker. First: %s. If it cannot be tested on its own: %s' "tools/checker_test.sh \"$name\"" "tools/lock.sh --untested \"$name\" \"<reason>\" $*"
+      while read -r digest f; do
+        [ "$(sha "$f" 2>/dev/null)" = "$digest" ] || die '%s has changed since the checker was tested. Test it again: %s' "$f" "tools/checker_test.sh \"$name\""
+        case " $* " in *" $f "*) tested=1 ;; esac
+      done < <(sed -n '/^## Checksums/,$p' "$result" | grep -E '^[0-9a-f]{64}  ')
+      [ "$tested" = 1 ] || die 'the class that was tested is not in %s, see the end of %s' "$*" "$result"
+      evidence="$evidence; tested on its own: $(sed -n 's/^| Result | PASS, \(.*\) as expected |/\1/p' "$result"), $result"
+    fi ;;
+  *) [ "$untested" = 0 ] || die 'only for a scoreboard or a subscriber: %s' '--untested' ;;
+esac
 for f in "$@"; do
   if [ -f "$LOCKS" ]; then      # another checker in the same file keeps its lock if the file has not changed since then
     N="$name" F="$f" D="$(sha "$f")" S="\"$CSV_SEP\"" awk '{ n = split($0, a, ENVIRON["S"]); sub(/^[^"]*"/, "", a[1]) }
