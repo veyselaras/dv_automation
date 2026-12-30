@@ -1,6 +1,6 @@
 # Kurulum ve kullanım (Türkçe)
 
-Bu klasör (`tr/`) sadece senin için: ekran mesajlarının Türkçesi, rehber, günlük liste, sabah özeti (`ozet.txt`). Kanıt sayılan hiçbir dosya buna bağlı değildir. SVN'e koymak zorunda değilsin (bölüm 6).
+Bu klasör (`tr/`) sadece senin için: ekran mesajlarının Türkçesi, rehber, günlük liste, sabah özeti (`ozet.txt`). Kanıt sayılan hiçbir dosya buna bağlı değildir. SVN'e koymak zorunda değilsin (bölüm 7).
 
 ## 1. Kurulum (VM'de)
 

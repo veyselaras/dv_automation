@@ -389,7 +389,7 @@ OpenCode 2.6.7 ile sahte bir model sunucusu kurup şunları denedim:
 | --- | --- | --- |
 | V2, proje dışındaki klasörlere [varsayılan olarak izin veriyor](https://opencode.ai/docs/migrate-v1/) | Agent’larda her şey kapalı başlıyor, tek tek açılıyor | Yeni agent yazarsan ilk satır `"*"` için `deny` olsun |
 | `read` yasağı `grep` aracını kapsamıyor: RTL okuması kapalıyken grep, RTL satırını gösterdi | Hiçbir agent’ta grep yok | `RTL_DIRS` değişirse `tools/install.sh --permissions` |
-| Yıldızlı shell izni (`tools/x.sh *` gibi) çıktı yönlendirmeyi engellemiyor: denemede model RTL dosyasının üstüne yazdı | Shell izni üç komutla sınırlı: `./compile.sh`, `tools/vip.sh find` ve `tools/vip.sh class`. İçinde `>` ya da `<` olan komut ayrıca yasak. 29 kaçış denemesinin hepsi reddedildi | Yıldızlı izin eklersen o iki yasak satırını da ekle |
+| Yıldızlı shell izni (`tools/x.sh *` gibi) çıktı yönlendirmeyi engellemiyor: denemede model RTL dosyasının üstüne yazdı | Shell izni dört komutla sınırlı: `./compile.sh`, `tools/vip.sh find`, `tools/vip.sh class` ve `tools/technique.sh where`. İçinde `>` ya da `<` olan komut ayrıca yasak. 45 kaçış denemesinin hepsi reddedildi | Yıldızlı izin eklersen o iki yasak satırını da ekle |
 | `opencode run "/tc ..."` komutu açmıyor, metni tam yetkili `build` agent’ına yolluyor | Toplu işleri script açıp doğru agent’a veriyor | Eğik çizgili komutları sadece arayüzde kullan |
 | Shell aracı 2 dakikada komutu arka plana atıyor | Agent, derlemeyi 10 dakika süreyle çağırıyor | Bir şey yok |
 | V1, `permissions` listesini değil `permission` alanını kullanıyor | `nightly.sh` V1 görürse başlamıyor | VM’e V2 kur |
