@@ -35,6 +35,10 @@ set_value() {  # <name> <value> [guess]: a line of settings.sh, its comment stay
     END { if (!done) print h ENVIRON["V"] ENVIRON["Q"] }' settings.sh > "$tmp/s" && cat "$tmp/s" > settings.sh
   export "$1=$2"
 }
+cut_command() {  # <command of settings.sh>: splits it into $fix (variables that lead into this copy, see step 3) and $rest, without the cd in front
+  rest=$1; fix=''; case "$rest" in 'cd '*' && '*) rest=${rest#*&& } ;; esac
+  while case "$rest" in [A-Za-z_]*=/*' '*) case "${rest%%=*}" in *[!A-Za-z_0-9]*) false ;; *) case "${rest#*=}" in "$here"/*|"$here "*) true ;; *) false ;; esac ;; esac ;; *) false ;; esac; do fix="$fix${rest%% *} "; rest=${rest#* }; done
+}
 is_set() { ! grep -q "^$1=.*\[VERIFY\]" settings.sh; }      # <name>: has a person answered this already
 HDL=(-name '*.sv' -o -name '*.svh' -o -name '*.v' -o -name '*.vh' -o -name '*.vhd' -o -name '*.vhdl' -o -name '*.sva')
 
@@ -64,7 +68,7 @@ if [ -n "$P" ] && [ "$P" != "$ROOT" ]; then
   SETUP=1 bash tools/install.sh "$P" < /dev/null || exit 1
   cd "$P" && bash tools/setup.sh; exit      # no exec: the variables of the terminal are read from this process
 fi
-tmp=$(mktemp -d) || exit 1; trap 'rm -rf "${tmp:?}"' EXIT
+tmp=$(mktemp -d) || exit 1; trap 'rm -rf "${tmp:?}"' EXIT; here=$(pwd -P)
 
 if [ "${1:-}" = --apply ]; then
   f=code_drafts/settings.txt; [ -s "$f" ] || die 'there is no %s yet. In OpenCode: %s' "$f" '/find-settings'
@@ -72,6 +76,7 @@ if [ "${1:-}" = --apply ]; then
   while IFS= read -r l <&3; do
     name=${l%%=*}; case " COMPILE_CMD RUN_CMD SIM_LOG WAVE_FILE RTL_DIRS TB_DIRS HIERARCHY REQ_PATTERN OLD_TESTS VIP_DIRS VIP_ONLY GUARD_EXCLUDE " in *" $name "*) ;; *) continue ;; esac
     value=$(printf '%s' "$l" | sed -n "s/^[A-Z_]*='\([^']*\)'.*/\1/p"); why=$(printf '%s' "$l" | sed -n "s/^[A-Z_]*='[^']*'[ \t]*#* *//p")
+    case "$name" in COMPILE_CMD|RUN_CMD) here=$(pwd -P); cut_command "$COMPILE_CMD"; x=$fix; cut_command "$value"; case "$value" in 'cd '*' && '*) value="${value%%&& *}&& $x$rest" ;; *) value=$x$rest ;; esac ;; esac      # the variables stay
     [ -n "$value" ] && [ "$value" != "${!name}" ] || continue
     printf '\n%s\n' "$name"; say '  now: %s' "${!name:--}"; say '  new: %s' "$value"; [ -z "$why" ] || printf '  (%s)\n' "$why"
     if yes_no 'Take it over? [Enter: yes, n: no]'; then set_value "$name" "$value"; n=$((n + 1)); fi
@@ -155,7 +160,7 @@ done
 
 # -------------------------------------------------------------- 2 folders ----
 title '2/4 Folders of the design and the testbench'
-SKIP=(-type d '(' -name '.?*' -o -name node_modules -o -name work ')' -prune -o); here=$(pwd -P)
+SKIP=(-type d '(' -name '.?*' -o -name node_modules -o -name work ')' -prune -o)
 OURS='^(log|reviews|official|code_drafts|checker_tests|req|vp|vip_text|prompt|docs|tools|tr|tc|tb/dv_common|tests/(examples|generated|rejected))(/|$)|^tests/generated_'
 names() { sed -e 's|^\./||' -e 's|/$||' | grep -v -x -F . | grep -v -E "$OURS"; }
 # A folder that is a link to a place outside the project belongs to it, too. At most 2000 files of each are looked at, it could be an installation of a tool
@@ -223,27 +228,26 @@ if [ -s "$tmp/make" ]; then
   x=$(tr '\n' '\0' < "$tmp/make" | xargs -0 cat 2>/dev/null | grep -oE 'UVM_TESTNAME=[$][({][A-Za-z_0-9]+' | head -1 | sed 's/.*[({]//'); test_var=${x:-TEST_NAME}
   seed_var=$(tr '\n' '\0' < "$tmp/make" | xargs -0 cat 2>/dev/null | grep -oE 'sv_seed[ =]+[$][({][A-Za-z_0-9]+' | head -1 | sed 's/.*[({]//')
 fi
-go=''; [ "$dir" = . ] || go="cd $dir && "
-ask_command "${COMPILE_CMD#cd * && }" 'Command that compiles, as you type it in %s' "$dir"; set_value COMPILE_CMD "$go$A"
-x="$A $test_var=@TEST@ ${seed_var:-SEED}=@SEED@"; ! is_set RUN_CMD || x=${RUN_CMD#cd * && }; guess=''; if [ -z "$seed_var" ] && ! is_set RUN_CMD; then guess=1; fi
-ask_command "$x" 'Command that runs one test. @TEST@ stands for the name of the test, @SEED@ for the seed'; set_value RUN_CMD "$go$A" "$guess"
+cut_command "$COMPILE_CMD"; keep=$fix; ask_command "$rest" 'Command that compiles, as you type it in %s' "$dir"; compile=$A
+x="$A $test_var=@TEST@ ${seed_var:-SEED}=@SEED@"; if is_set RUN_CMD; then cut_command "$RUN_CMD"; x=$rest; fi; guess=''; if [ -z "$seed_var" ] && ! is_set RUN_CMD; then guess=1; fi
+ask_command "$x" 'Command that runs one test. @TEST@ stands for the name of the test, @SEED@ for the seed'; run=$A
 case "$A" in *@TEST@*) ;; *) say 'WARNING: without @TEST@ every run would start the same test' ;; esac
 [ -n "$seed_var" ] || say 'Note: no -sv_seed was found in the Makefiles. If the seed does not reach vsim, all runs of a test are the same. /find-settings looks at it more closely'
 
-# A variable of the terminal that leads to the project this folder was copied from? Then that one is compiled, without the tests of the AI
-tr '\0' '\n' < "/proc/${DV_TOP% *}/environ" 2>/dev/null | grep -E '^[A-Za-z_][A-Za-z_0-9]*=/' | grep -v -E '^(OLD)?PWD=' | while IFS='=' read -r v x; do
-  t=$(cd "$x" 2>/dev/null && pwd -P) || continue; case "$t/" in "$here"/*) continue ;; esac
-  for d in $rtl $bench; do f=$(D="$d/" awk 'index($0, ENVIRON["D"]) == 1 { print; exit }' "$tmp/files"); p=''
-    while case "$f" in */*) true ;; *) false ;; esac; do
-      if [ -f "$t/$f" ]; then printf '%s\t%s\t%s\n' "$v" "$x" "$here${p:+/${p%/}}"; break 2; fi
-      p="$p${f%%/*}/"; f=${f#*/}
-    done
+# Variables of the terminal that lead to the project this folder was copied from? Then that one would be compiled, without the tests of the AI
+for d in $rtl $bench; do D="$d/" awk 'index($0, ENVIRON["D"]) == 1 { print; exit }' "$tmp/files"; done > "$tmp/samples"
+team_env; printf '%s\n' "${E[@]}" | grep -E '^[A-Za-z_][A-Za-z_0-9]*=/' | grep -v -E '^(OLD)?PWD=' | while IFS='=' read -r v x; do
+  case " $keep" in *" $v="*) continue ;; esac; t=$(readlink -f "$x" 2>/dev/null); [ -n "$t" ] && [ -e "$t" ] || continue; case "$t/" in "$here"/*) continue ;; esac
+  a=$t; while [ "$a" != / ]; do      # the top folder of the other copy is $x itself or above it
+    while IFS= read -r f; do if [ -f "$a/$f" ] && [ -e "$here${t#"$a"}" ]; then printf '%s\t%s\t%s\n' "$v" "$x" "$here${t#"$a"}"; break 2; fi; done < "$tmp/samples"
+    a=$(dirname "$a")
   done
-done > "$tmp/elsewhere"
-while IFS=$'\t' read -r v x d <&3; do printf '\n'
-  say 'WARNING: the variable %s of this terminal leads to another copy of the project: %s. If your Makefile uses it, that copy is compiled and not this one. Close this with n and type:' "$v" "$x"
-  case "${SHELL:-}" in *csh) printf '  setenv %s %s\n' "$v" "$d" ;; *) printf '  export %s=%s\n' "$v" "$d" ;; esac
-done 3< "$tmp/elsewhere"
+done | sort > "$tmp/elsewhere"
+if [ -s "$tmp/elsewhere" ]; then
+  printf '\n'; say 'Variables of this terminal that lead to another copy of the project:'; awk -F'\t' '{ printf "  %s  %s\n", $1, $2 }' "$tmp/elsewhere"
+  if yes_no 'As they are, that copy would be compiled and not this one. Shall they lead to this one? [Enter: yes, n: no]'; then keep="$keep$(awk -F'\t' '{ printf "%s=%s ", $1, $3 }' "$tmp/elsewhere")"; fi
+fi
+go=''; [ "$dir" = . ] || go="cd $dir && "; set_value COMPILE_CMD "$go$keep$compile"; set_value RUN_CMD "$go$keep$run" "$guess"
 
 # ---------------------------------------------------------------- 4 trial ----
 title '4/4 Trial: model, permissions, compile'

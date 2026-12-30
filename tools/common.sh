@@ -317,12 +317,35 @@ vp_state() {  # <yaml>: how the test case and the VP fit together: NONE (no VP o
 }
 
 # ----------------------------------------------------------- Commands --------
+# A project often gets its variables from the command that fetches it, so another terminal or the server of OpenChamber does not have them. After a trial
+# that compiled they are kept in .dv_env, and what is missing later comes from there. Passwords and what belongs to the session are not kept
+team_env() {  # fills E with the variables of the terminal, and EXTRA with the names of those that came from .dv_env
+  local x n p i; local -A at=(); E=(); EXTRA=''
+  while IFS= read -r -d '' x; do n=${x%%=*}; at["$n"]=${#E[@]}; E+=("$x"); done 2>/dev/null < "/proc/${DV_TOP% *}/environ"
+  [ -r .dv_env ] && [ "${#E[@]}" -gt 0 ] || return 0
+  while IFS= read -r -d '' x; do n=${x%%=*}; i=${at["$n"]:-}
+    if [ -z "$i" ]; then E+=("$x"); EXTRA="$EXTRA $n"
+    else case "$n" in PATH|LD_LIBRARY_PATH) while IFS= read -r -d : p; do case ":${E[i]#*=}:" in *":$p:"*) ;; *) E[i]="${E[i]}:$p" ;; esac; done <<< "${x#*=}:" ;; esac; fi
+  done < .dv_env
+}
+keep_env() {
+  local x; team_env
+  (umask 077; for x in "${E[@]}"; do case "${x%%=*}" in *PASSWORD*|*PASSWD*|*SECRET*|*TOKEN*|*API_KEY*|*APIKEY*) ;;
+    _|PWD|OLDPWD|SHLVL|DISPLAY|XAUTHORITY|TERM*|TMUX*|STY|WINDOWID|COLUMNS|LINES|SSH_*|DBUS_*|XDG_*|GNOME_*|KDE_*|VTE_*|SESSION_*|OPENCODE*|OPENCHAMBER*|AGENT|LC_*|LANG*|DV_TOP) ;; *) printf '%s\0' "$x" ;; esac; done > .dv_env); chmod 600 .dv_env
+}
+missing_here() {  # after a compile that failed before the first file: prints what the terminal lacks, "commands <names>" and "variables <names>"
+  local c v
+  c=$(sed -n -E -e 's/.*[: ]([A-Za-z_0-9.+-]+): [Cc]ommand not found.*/\1/p' -e 's/^([A-Za-z_0-9.+-]+): [Cc]ommand not found.*/\1/p' -e 's/^make(\[[0-9]+\])?: ([A-Za-z_0-9.+-]+): No such file or directory$/\2/p' log/last_compile.log 2>/dev/null | sort -u | paste -sd' ' -)
+  [ -z "$c" ] || echo "commands $c"
+  grep -a -q -E '^#?[[:space:]]*\*\* Error' log/last_compile.log 2>/dev/null && return      # the compiler was reached
+  v=$(vm_run 60 "$(printf '%s' "$COMPILE_CMD" | sed -E 's/(^|[ ;&])make /\1make -n --warn-undefined-variables /')" 2>&1 | sed -n "s/.*undefined variable .\([A-Za-z_][A-Za-z_0-9]*\)'.*/\1/p" |
+    R=" $RUN_CMD" awk '!seen[$0]++ && !index(ENVIRON["R"], " " $0 "=")' | head -8 | paste -sd' ' -); [ -z "$v" ] || echo "variables $v"
+}
 vm_run() {  # <seconds> <command>: runs make commands here, or in the VM over SSH
   if [ -n "$VM_SSH" ]; then
     ssh -o BatchMode=yes "$VM_SSH" "cd $(printf %q "$VM_DIR") && timeout -k 30 $1 bash -c $(printf %q "$2")" < /dev/null
   else
-    local e=() x; while IFS= read -r -d '' x; do e+=("$x"); done 2>/dev/null < "/proc/${DV_TOP% *}/environ"
-    [ "${#e[@]}" = 0 ] || e=(env -i "${e[@]}" LC_ALL=C)
+    local E EXTRA e=(); team_env; [ "${#E[@]}" = 0 ] || e=(env -i "${E[@]}" LC_ALL=C)
     timeout -k 30 "$1" ${e[@]+"${e[@]}"} bash -c "$2" < /dev/null 9>&-      # 9>&-: the lock of nightly.sh must not stay open in a child process
   fi
 }

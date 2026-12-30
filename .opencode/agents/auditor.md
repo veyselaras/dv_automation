@@ -5,6 +5,7 @@ steps: 20
 permissions:
   - { action: "*", resource: "*", effect: deny }
   - { action: read, resource: "*", effect: allow }
+  - { action: read, resource: ".dv_env", effect: deny }
   - { action: read, resource: "rtl/*", effect: deny } # RTL_DIRS
   - { action: glob, resource: "*", effect: allow }
   - { action: skill, resource: "technique-*", effect: allow }

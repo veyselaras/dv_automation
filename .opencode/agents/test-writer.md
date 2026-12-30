@@ -5,6 +5,7 @@ steps: 40
 permissions:
   - { action: "*", resource: "*", effect: deny }
   - { action: read, resource: "*", effect: allow }
+  - { action: read, resource: ".dv_env", effect: deny }
   - { action: read, resource: "rtl/*", effect: deny } # RTL_DIRS
   - { action: read, resource: "tests/rejected/*", effect: deny }
   - { action: glob, resource: "*", effect: allow }

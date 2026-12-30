@@ -11,7 +11,7 @@ o="official/$(date +%Y%m%d_%H%M%S)_r$v"; mkdir -p "$o"
 # shellcheck disable=SC2046
 write_list $(for y in "$@"; do tc_name "$y"; echo; done)
 { echo "date=$(now)"; echo "person=$(person)"; echo "host=$(hostname)"; echo "operating_system=$(uname -srm)"; echo "svn=$v"
-  echo "url=$(svn info . 2>/dev/null | sed -n 's/^URL: //p')"; echo "vsim=$(vsim_version)"; echo "seeds=$SEEDS"; echo "command=$RUN_CMD"; } | tee "$o/environment.txt"
+  echo "url=$(svn info . 2>/dev/null | sed -n 's/^URL: //p')"; echo "vsim=$(vsim_version)"; echo "seeds=$SEEDS"; echo "command=$RUN_CMD"; team_env; echo "variables_from_dv_env=${EXTRA# }"; } | tee "$o/environment.txt"
 failed=0
 for y in "$@"; do
   tc=$(tc_name "$y"); req=$(req_ids "$y" | tr '\n' ' ')
