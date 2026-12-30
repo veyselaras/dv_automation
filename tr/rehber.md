@@ -2,7 +2,7 @@
 
 30 Aralık 2026
 
-Paket uydurma bir projede, elle yazılmış model cevaplarıyla baştan sona çalıştı; DeepSeek’in kendisiyle denenmedi. Senin projene bağlanması için şirket içinde 16 iş var. İç bilgi isteyen her işin promptu pakette OpenCode komutu olarak hazır, metinleri bu dosyanın ikinci yarısında.
+Paket uydurma bir projede, elle yazılmış model cevaplarıyla baştan sona çalıştı; DeepSeek’in kendisiyle denenmedi. Senin projene bağlanması için şirket içinde 17 iş var. İç bilgi isteyen her işin promptu pakette OpenCode komutu olarak hazır, metinleri bu dosyanın ikinci yarısında.
 
 ## Ne ne yapar
 
@@ -20,7 +20,7 @@ Paket uydurma bir projede, elle yazılmış model cevaplarıyla baştan sona ça
 - Checker kilitli değilse bekler: tc/waiting_checker. Checker’ı yazar, dener, tools/lock.sh ile kilitlersin.
 - Geçmezse ya da reddedersen: tc/fail, tc/not_compiled, tc/missing, tc/forbidden. /analyze-fail sebepleri sıralar, reject.sh sebebine göre AI’a ya da taslağa geri gönderir. İkinci rette testi elle yazarsın.
 
-Test case’in durumu, içinde durduğu `tc/` klasörüdür: `ls tc/review` incelemeni bekleyenleri gösterir. OpenCode’daki 23 hazır komutun ne yaptığı bu dosyanın ikinci yarısında.
+Test case’in durumu, içinde durduğu `tc/` klasörüdür: `ls tc/review` incelemeni bekleyenleri gösterir. OpenCode’daki 25 hazır komutun ne yaptığı bu dosyanın ikinci yarısında.
 
 ### Diğer script’ler
 
@@ -38,7 +38,8 @@ Test case’in durumu, içinde durduğu `tc/` klasörüdür: `ls tc/review` ince
 | `tools/req_log.sh` | Hangi log hangi requirement’ı kontrol etmiş, tek listede toplar (`log/req_log.csv`) |
 | `tools/req_ids.sh` | Mevcut checker’ın mesajlarına Req ID yazar, koşullarına dokunmaz |
 | `tools/vip.sh` | VIP dokümanlarını ve kaynaklarını AI’ın arayabileceği hale getirir, aramayı da yapar |
-| `tools/library.sh` | Projeler arası hafıza: kabul ettiğin testleri isterleriyle saklar, yeni isteri oradakilerle karşılaştırır |
+| `tools/library.sh` | Projeler arası test hafızası: kabul ettiğin testleri isterleriyle saklar, yeni isteri oradakilerle karşılaştırır |
+| `tools/technique.sh` | AI’ın teknik hafızası: yazdığı kartı denetler, sen onaylayınca her oturuma açar |
 | `tools/scan_vip.sh` | VIP sınıflarını, zaman fonksiyonlarını ve zaman birimini listeler |
 | `tools/scan_old.sh` | Eski testlerin envanterini çıkarır |
 | `tools/trace.sh` | VP’ye eklenecek satırları (`vp/update.csv`) ve bütün matrisi çıkarır: requirement, VP, test case, test, sonuç (`log/trace.csv`) |
@@ -54,7 +55,7 @@ Komutlar doğru rolü kendisi seçer. `settings.sh` içindeki `RTL_DIRS` klasör
 | `analyst` | Requirement’tan test case taslağı ve checker için sınama listesi çıkarır, belirsiz yerleri soru olarak yazar | `tc/draft/`, `checker_tests/draft/` |
 | `test-writer` | Onaylı test case’ten testi yazar ve derler | `tests/generated/` |
 | `auditor` | Şüpheli yerleri satır numarasıyla listeler, karar vermez | Hiçbir yere |
-| `drafter` | Wrapper, adapter ve checker taslağı yazar, mevcut teste eksik requirement’ı ekler. Sen düzeltip yerine koyarsın | `code_drafts/` |
+| `drafter` | Wrapper, adapter ve checker taslağı yazar, mevcut teste eksik requirement’ı ekler. Tekrar kullanılacak bir yol görürse teknik kartı yazar. Sen düzeltip yerine koyarsın | `code_drafts/` |
 
 ### AI neyi nereden biliyor
 
@@ -68,6 +69,7 @@ Model projeni ve VIP’ni kendiliğinden bilmez. Her komut, o işe gereken bilgi
 | Projede VIP nasıl kullanılıyor | Komuta verdiğin çalışan dosyalar: env, sequence, subscriber |
 | VIP’nin kendisi | `VIP_DIRS` klasörlerindeki doküman, kaynak ve örnekler. `drafter` ve `auditor` işine göre kendisi arar |
 | Daha önce benzeri yapıldı mı | Kütüphane. Karşılaştırmayı script yapar, kabul edilmiş testi şablon olarak ekler |
+| Ekibiniz bunu nasıl yapıyor | Teknikler. Hangisinin ne zaman gerektiğini her oturumda görür, uyanı açıp uygular |
 | RTL | Göremez. Beklenen değer RS’ten çıkmalı |
 
 VIP’yi bir kez gösterirsin:
@@ -100,6 +102,28 @@ Onayın, koşu ve inceleme dördünde de aynı kalır. Kurulumu bir kez:
 3. `tools/library.sh show i2c` versiyonların farkını gösterir. `rename i2c_2 i2c_smbus` kendi adını verir, `keep i2c_smbus <subscriber dosyası>` o versiyonun subscriber’ını saklar, `/write-subscriber` onu şablon alır.
 
 Kütüphanede birkaç projenin ister metni ve testi yan yana durur. Verisi karışmaması gereken projelere ayrı klasör ver. Kayıtlarda testin geldiği projenin adı geçer: `PROJECT` satırına başka projenin kaydında görünebilecek bir ad yaz.
+
+### Teknikler: AI’ın hafızası
+
+Teknik, ekibinizin tekrar tekrar kullandığı bir yoldur. Örnek: subscriber paketin son verisini görünce interface’teki `uart_end` sinyalini 1 yapar, test bunu bekler. Bir kez öğretirsin, AI sonra her oturumda bilir:
+
+1. OpenCode’da kendi cümlenle anlat, kullanıldığı dosyaları ekle: `/learn uart'ta paketin son verisi gelince subscriber'da uart_end'i 1 yapıyoruz, test bunu bekliyor <subscriber dosyası> <test dosyası>`. Model kodu okur ve kartı yazar: ne zaman gerekir, nasıl çalışır, hangi yere hangi kod girer, tuzakları neler.
+2. Terminalde `tools/technique.sh approve <isim>`: kartı okur, `e` dersin. Onaylamadığın hiçbir şey kullanılmaz.
+3. Gereken task’lar projede yoksa `/use-technique <isim> <arayüz>` eksik parçaları taslak yazar, sen yerine koyup kilitlersin.
+
+Sonrası kendiliğinden:
+
+| Ne zaman | Ne olur |
+| --- | --- |
+| Test case taslağı çıkarken | `/tc` uyan tekniği `technique` alanına yazar, onaylarken görürsün. Elle de yazabilirsin |
+| Gece test yazılırken | Model tekniği koduyla ve tuzaklarıyla alır. Testin başında `// Technique : packet-end-flag` durur |
+| İncelerken | Paket tekniği kimin onayladığını yazar, test onu gerçekten kullanmıyorsa uyarır |
+| Kabul ya da ret verince | Sonuç karta eklenir: bir testte yapılan hata sonraki teste baştan söylenir |
+| AI yeni bir yol görünce | Kartı kendisi yazar. Onay bekleyenleri sabah özeti ve `tools/technique.sh` gösterir |
+
+Bu örneğin dolu kartı pakette duruyor: `prompt/technique_template.md`. En kolay düşülen tuzak, beklemeden önce sinyali temizlememek: bir önceki paketten 1 kalır ve test hiç beklemeden geçer.
+
+`LIBRARY` doluysa teknikler bütün projelerinde ortaktır. Eski testlerinden toplu çıkarmak için `/scan-old` en önemli 3 tekniğin kartını da yazar. Teknik yolu gösterir, değer vermez: limit ve beklenen sonuç yine requirement’tan gelir.
 
 ### Testbench ortak katmanı
 
@@ -191,9 +215,10 @@ Script’lerin, testbench ortak katmanının ve AI’ın dosyaya yazdığı her 
 | 11 | Mevcut checker’ların mesajlarına Req ID ekle | `/add-req-ids <dosya>`, sonra `tools/req_ids.sh <dosya>` | `tools/req_log.sh <log klasörü>` o log’lardaki requirement’ları listeliyor |
 | 12 | Adapter, subscriber ve scoreboard’u yaz | `/write-adapter`, `/adapt-subscriber` ya da `/write-subscriber`, `/write-predict`, sonra `/test-checker` | Checker sınaması geçti, eski bir testte karşılaştırma sayısı 0’dan büyük, kilitlendi |
 | 13 | Örnek testleri hazırla | `/make-example <eski test> <Req ID>` | `tests/examples` altında farklı türde 3-5 temiz test var |
-| 14 | Prova yap | `./nightly.sh --dry-run` | `PROVA TAMAM` yazdı |
-| 15 | Test case’leri (YAML) çıkar | “RS ve VP’den YAML’a” bölümü | Pilot için 3 onaylı test case var |
-| 16 | Pilot, gündüz | `./nightly.sh tc_a tc_b tc_c` | Eski elle yazılmış testle sonuç aynı ya da farkın sebebi belli |
+| 14 | Tekniklerinizi öğret | `/learn <nasıl yaptığınız> <dosyalar>`, sonra `tools/technique.sh approve` | `tools/technique.sh` hepsini gösteriyor |
+| 15 | Prova yap | `./nightly.sh --dry-run` | `PROVA TAMAM` yazdı |
+| 16 | Test case’leri (YAML) çıkar | “RS ve VP’den YAML’a” bölümü | Pilot için 3 onaylı test case var |
+| 17 | Pilot, gündüz | `./nightly.sh tc_a tc_b tc_c` | Eski elle yazılmış testle sonuç aynı ya da farkın sebebi belli |
 
 Pilot temizse geceye 10 test bırak (`NIGHT_LIMIT` zaten 10).
 
@@ -419,11 +444,13 @@ Prompt yazmana gerek yok: hepsi pakette OpenCode komutu. Proje klasöründe `ope
 | `/tc-audit <tc>` | Onaydan önce | Dayanaksız ve eksik satırlar |
 | `/find-settings` | Kurulumda bir kez | `settings.sh` için satırlar |
 | `/reg-map <dosya>` | Kurulumda, register dokümanı değişince | `code_drafts/constants.svh` |
-| `/scan-old <klasör>` | Kurulumda bir kez | Eski test envanteri, örnek adayları |
+| `/scan-old <klasör>` | Kurulumda bir kez | Eski test envanteri, örnek adayları, en önemli 3 tekniğin kartı |
 | `/vip <soru>` | VIP’yle ilgili soru olunca | Cevap, doküman sayfası ve kaynak satırıyla |
 | `/write-wrapper <dosyalar>` | Kurulumda bir kez | `code_drafts/generated_base_test.svh` |
 | `/write-adapter <vip klasörü> <dosya>` | Arayüz başına bir kez | `code_drafts/` altında adapter |
 | `/make-example <eski test> <REQ>` | Test türü başına bir kez | `code_drafts/example_<konu>.svh` |
+| `/learn <nasıl yaptığınız> <dosyalar>` | AI’a bir yolunuzu öğretirken | `code_drafts/techniques/` altında teknik kartı |
+| `/use-technique <isim> <arayüz> <dosyalar>` | Tekniğin task’ları projede yoksa | Eksik parçalar, her birinin gireceği dosya ve satırla |
 | `/adapt-subscriber <dosya> <REQ...>` | Mevcut subscriber’ı bağlarken | Açık listesi ve düzeltilmiş taslak |
 | `/add-req-ids <dosya> <REQ...>` | Mevcut checker’ın log’unda Req ID yoksa | Hangi mesaj hangi requirement’a ait, script’in kullanacağı liste |
 | `/write-subscriber <ad> <REQ...>` | Sabit ya da periyodik paket için yeni subscriber gerekince | Paket subscriber’ı taslağı |
@@ -642,6 +669,7 @@ expected: |
   - (which output or register, which value, within which time)
 checker: in_test
 example: (the closest of the example tests above, empty if none fits)
+technique: ''
 open_questions: |
   - (question to the owner of the requirement)
 approved_by: ''
@@ -655,6 +683,13 @@ If there is no question write `open_questions: ''`. A script adds the field `lib
 - It is not in the VP, but one of the tests there uses the same interface and the same setup: the name of that test. The requirement will be added to it. If the names above are not enough to decide, read the files of 1 or 2 tests.
 - No test fits: `'NEW <short name>'`.
 - No VP was read: `''`.
+
+# The technique field
+A technique is a way this team does a step that comes back. The ones that exist, and when to use them:
+
+!`tools/technique.sh list`
+
+If one fits a step of the stimulus, load the skill `technique-<name>`, write the step so that it can be done that way, and write its name into the field. The person who approves sees it, and the test is written that way. Most test cases need none: then `''`. Never a name that is not in this list.
 
 # The checker field
 - `in_test`: a result measured with one read or one event
@@ -690,7 +725,8 @@ In this order:
 2. For EVERY condition, value and time in the requirement, show the line that tries it. If there is none: MISSING.
 3. Do the steps in `stimulus` really create the condition? If not: NOT CREATED, and why.
 4. A point that is ambiguous in the requirement but is not in `open_questions`: QUESTION.
-5. If the VP test is shown at the end: does it say something else than `req_text` (value, time, condition), and is that not in `open_questions`: VP DIFFERENCE.
+5. If the field `technique` is filled: load the skill `technique-<name>`. Is this the situation it is for, and does the stimulus have the steps it needs? If not: NOT CREATED, and why.
+6. If the VP test is shown at the end: does it say something else than `req_text` (value, time, condition), and is that not in `open_questions`: VP DIFFERENCE.
 
 Format of the answer:
 | Type | Where | Quote or what is missing | What to do |
@@ -765,8 +801,9 @@ Write the file `code_drafts/old_test_inventory.md` from this inventory. If you n
 3. **Requirement mapping.** Tests that contain a Req ID. Table: Req ID | old test | file:line. List the tests without a Req ID separately, do not map them by guessing.
 4. **Tests with a risk.** Those that use force or backdoor: test | line | what it seems to be used for.
 5. **Tests that are not in English.** From the column "lines not in English": test | number of lines.
+6. **Techniques.** Ways of doing things that occur in several tests and that a new test would need, too: how a test waits for something the testbench has seen, how the end of a packet is found, how a test and a subscriber work together. For the 3 most important ones that are not among your `technique-...` skills yet write a file as described in your instructions (`code_drafts/techniques/<name>.md`). Table: technique | tests that use it | file:line of the best example.
 
-When you are done write the number of rows in each section, no other explanation.
+When you are done write the number of rows in each section and the commands `tools/technique.sh approve <name>` for the new techniques, no other explanation.
 
 Answer in Turkish.
 ```
@@ -875,6 +912,53 @@ Rules:
 - The model will follow this file: keep it short, on one topic, with comments that explain, in English.
 
 Answer in Turkish.
+```
+
+## Teknikler
+
+### /learn
+
+```text
+I tell you about a technique: a way we do something in our testbenches or tests that will be needed again. Write it down, so that you know it in every later session. I approve it, then it is in your list of skills.
+
+The technique, in my words (or only files: then find the techniques in them yourself, at most 3, one file each):
+$ARGUMENTS
+
+1. Read `prompt/technique_template.md`: the format, and a complete example.
+2. Find it in the code. Search the names I use (signals, tasks, classes) with the shell tool: `tools/technique.sh where <name> <name>`. It shows the places in the testbench and in the tests. Read them, about 40 lines around each, and the files I named. Follow the technique from end to end: who finds the event, how it is passed on, who waits for it, who takes it back.
+3. If I named no file and the search finds nothing, write it from my words alone, put `// NEW:` above the code, and say so in the report.
+4. Is one of your `technique-...` skills already about this? Load it. If it is the same way, write the improved version under the same name instead of a second one.
+5. Separate what is always the same from what belongs to this interface. The first is the technique. Names of the interface become `<if>`, addresses, limits and Req IDs become `<...>`.
+6. Write the file `code_drafts/techniques/<name>.md`. The most important line is `use when`: the situation in the words of a test case ("the test has to go on when the last data of a packet has arrived"), not the solution ("uart_end"). You will see only this line when you decide whether to open it.
+7. Traps: go through these questions and write down what applies. What if the event never comes? What if it is still there from the time before? What if it comes before the test waits for it? What does a reset in the middle do? Does the DUT see the signal? Two writers?
+   If our code falls into one of these traps today, describe the way that avoids it, mark that line with `// NEW:` and tell me in the report: `OUR CODE: <file:line>: <what can go wrong>`.
+8. The code for the test only calls tasks. What waits for a signal goes into a task of the base test, with an upper limit.
+
+If you are not sure what I mean, ask me at most 2 questions before you write.
+
+Report in Turkish, short: how you understood the technique in 2 or 3 sentences, what you generalized, what you did not find (`NOT FOUND:`), the `OUR CODE:` lines.
+The last line is the next step, for the terminal: `tools/technique.sh approve <name>`
+```
+
+### /use-technique
+
+```text
+Prepare this project for the technique `$1`. For: $2
+
+1. Load the skill `technique-$1`. Read all of it, the traps and the experience, too.
+2. Which parts does it have (interface, subscriber, base test, `prompt/tasks.svh`, test)? For each part find the place in this project: read the files I named, search names with the shell tool: `tools/technique.sh where <name>`. If a part is there already, say where and leave it out.
+3. Write the missing parts into one file: `code_drafts/$1_<interface>.svh`. In front of each part:
+   `// PLACE: <file>, after line <n>: <the text of that line>`
+   Use the names of this project instead of `<...>`. Do not copy whole files.
+4. The part for `prompt/tasks.svh` is the signature with a comment that says what the task waits for, its upper limit, and that it does not check. Without this line the AI must not call the task.
+5. Go through the traps of the technique once more, with the code you have written.
+
+Rules:
+- Next to every name of the project or the VIP write where you saw it: `// source: file:line`. If you did not see it, list it as `NOT FOUND:`.
+- You do not change the testbench, I put the parts into their places.
+- Comments and messages are in English.
+
+Report in Turkish: a table with part | file and line | new or already there. Then what has to be locked again (`tools/lock.sh`), and how I can see in one short simulation that it works: which signal in the waveform, which line in the log.
 ```
 
 ## Checker
@@ -1107,7 +1191,8 @@ Method:
 2. Derive the expected value again yourself from the requirement text, compare it with the expected value in the test case and in the log.
 3. Look at the difference between the seeds: does it fail always or sometimes?
 4. If the message comes from the VIP (a protocol error or an assertion of the VIP) look up what it means: `tools/vip.sh find <name or number in the message>` with the shell tool, then read that place in the document. Write the page behind the evidence.
-5. If other tests have the same first error, one cause has to explain all of them. If a person decided on this error before, check whether the evidence of this run fits that decision and say so. Do not take it over: the same message can have another cause.
+5. If the header of the test names a technique (`// Technique : <name>`), load the skill `technique-<name>` and go through its traps: does the log show one of them?
+6. If other tests have the same first error, one cause has to explain all of them. If a person decided on this error before, check whether the evidence of this run fits that decision and say so. Do not take it over: the same message can have another cause.
 
 Format of the answer, the most likely first, at most 3 items:
 1. <class> | evidence: <line of the log or the code, as it is> | to tell them apart look at: <which signal in the waveform, which moment, what you must see to confirm this class>

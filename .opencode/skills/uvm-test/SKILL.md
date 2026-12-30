@@ -2,7 +2,7 @@
 name: uvm-test
 description: Rules for writing a UVM test below tests/generated from an approved test case. Load it before writing or correcting a test.
 metadata:
-  version: "5"
+  version: "6"
 ---
 # Writing a UVM test
 
@@ -107,7 +107,13 @@ wait_checks("status_sub", 30, 5000);
 ```systemverilog
 // OWN SOLUTION: the requirement gives no trigger, so the bus is kept busy for 200 cycles before the measurement
 ```
-One line in English in front of each such part: what you chose and why. The reviewer looks at these places first. Do not write it where you follow the test case or an example. The line `// Library   :` in the header is written by a script.
+One line in English in front of each such part: what you chose and why. The reviewer looks at these places first. Do not write it where you follow the test case, an example or a technique. The line `// Library   :` in the header is written by a script.
+
+**13. A technique** (skills `technique-...`) is a way this team does something that comes back, for example how a test waits until the last data of a packet has arrived. If the request shows one, or if the description of one fits a step, do the step that way:
+- load it, replace every name in `<...>` by the one of this project, read its traps and its experience
+- write `// Technique : <name>` below the `// Req` line
+- if it needs a task that is not in `tasks.svh`, do not build it in the test: `MISSING: <task> (technique <name>)`. Only if the request does not name the technique and the tasks that are there are enough for the step, go on without it
+- it says how, never what: values, limits and the expected result come from the test case. The rules above count first. If none fits, do not force one
 
 ## Common compile errors
 - A variable is declared after the first statement: move all of them to the start of the task.

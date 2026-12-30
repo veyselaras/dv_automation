@@ -34,4 +34,6 @@ printf '\n## Decision\n\nACCEPTED: %s, %s\n' "$(person)" "$(now)" >> "$p"
 csv_add log/accepted.csv 'date;tc;req;person;test_sha;yaml_sha;packet_sha' "$(now)" "$tc" "$(req_ids "$y" | tr '\n' ' ')" "$(person)" "$(sha "$t")" "$(sha "$y")" "$(sha "$p")"
 [ -n "${2:-}" ] && csv_add log/time.csv 'date;tc;step;seconds' "$(now)" "$tc" review "$(( $2 * 60 ))"
 tc_move "$tc" independent_review && echo "$tc -> independent_review"
+tools/technique.sh used "$tc" accepted
+case "$(sed -n 's/^author=//p' "log/$tc/info.txt" 2>/dev/null)" in *'by hand'*) say 'You wrote or corrected this test by hand. If there is a technique in it that the AI should know: %s' "/learn <what it is> $t" ;; esac
 [ -z "$LIBRARY" ] || tools/library.sh add "$tc" || say 'WARNING: %s was not stored in the library. Try it again: %s' "$tc" "tools/library.sh add $tc"

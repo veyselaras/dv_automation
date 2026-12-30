@@ -56,6 +56,7 @@ done
 yaml_filled "$y" reject_note && warn "Earlier reject note: $(yaml_get "$y" reject_note | one_line)"
 csv_read checker_locks.csv 2>/dev/null | awk -F'\t' -v a="$(yaml_get "$y" checker | one_line)" '$1 == a && $6 ~ /^NOT TESTED ON ITS OWN/ { f = 1 } END { exit !f }' &&
   warn "The approved checker was locked without a test of its own, see its evidence note in section 4"
+while IFS= read -r line; do warn "$line"; done < <(tools/technique.sh remarks "$t")
 left=$(lib_leftover "$y" "$t"); [ -z "$left" ] || warn "Value(s) of the library template that are not in this test case are still in the code: $left"
 case "$(lib_short "$y")" in NEW*)
   warn "NEW: nothing like this requirement was seen before (library). The test is an own solution of its author, read it more closely than the others"
@@ -78,6 +79,8 @@ sections_1_6() {
     echo "| Test in the VP | $(yaml_get "$y" vp_test | one_line)$in_vp |"
   fi
   if yaml_filled "$y" library; then echo "| Library of earlier projects | $(lib_short "$y") |"; fi
+  techniques=$(tools/technique.sh of "$t" full | paste -sd';' - | sed 's/;/; /g')
+  [ -z "$techniques" ] || echo "| Technique | $techniques |"
   echo "| RTL revision | $(info rtl) |"; echo "| Testbench revision | $(info tb) |"; echo "| Simulator | $(info vsim) |"; echo "| Machine | $(info host) |"
   echo "| Test written by | $(info author), skill $(info skill) |"
   echo "| Expected result approved by | $(yaml_get "$y" approved_by), $(yaml_get "$y" approval_date) |"

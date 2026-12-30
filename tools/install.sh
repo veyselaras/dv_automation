@@ -72,7 +72,7 @@ done
 while IFS= read -r f; do put "$f"; done < <(find .opencode -type f)
 chmod +x "$P"/*.sh "$P"/tools/*.sh
 for d in $STATES; do mkdir -p "$P/tc/$d"; done
-mkdir -p "$P"/{req,vp,reviews,code_drafts,checker_tests/draft,official,log/archive,tests/generated,tests/rejected,tests/examples}
+mkdir -p "$P"/{req,vp,reviews,code_drafts/techniques,checker_tests/draft,official,log/archive,tests/generated,tests/rejected,tests/examples}
 [ -f "$P/tests/generated_list.svh" ] || printf '// Written by a script, do not edit.\n' > "$P/tests/generated_list.svh"
 say '%s files installed: %s' "$n" "$P"
 write_permissions "$P"; check_tools

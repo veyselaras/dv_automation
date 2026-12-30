@@ -342,6 +342,47 @@ not the subject of this test case	bu test case'in konusu değil
 Requirements that no log checks: %s: %s	Hiçbir log'da kontrol edilmeyen requirement: %s: %s
 Logs that do not name any requirement: %s, for example:%s. To put the IDs into the messages of a checker, in OpenCode: %s	İçinde hiç Req ID geçmeyen log: %s, örnek:%s. Checker'ın mesajlarına ID eklemek için OpenCode'da: %s
 Failed check of %s: %s	%s için kalan kontrol: %s
+  its tasks are not in this project yet. In OpenCode: %s	  gereken task'lar bu projede henüz yok. OpenCode'da: %s
+%s is there already	%s zaten var
+%s: used in %s accepted test(s), %s rejected	%s: kabul edilen %s testte kullanıldı, %s test reddedildi
+A test needs tasks for it that are not in prompt/tasks.svh yet: %s. In OpenCode: %s	Testin bunun için ihtiyaç duyduğu task'lar prompt/tasks.svh içinde henüz yok: %s. OpenCode'da: %s
+Change it, then: %s	Düzelt, sonra: %s
+Does your team do it this way? The AI will use it from now on. [y/n]	Siz bunu böyle mi yapıyorsunuz? AI bundan sonra bunu kullanacak. [e/h]
+ERROR: 'name: %s' is not the name of the file	HATA: 'name: %s' dosyanın adıyla aynı değil
+ERROR: 'use when' and 'words' together are longer than 1000 characters	HATA: 'use when' ile 'words' birlikte 1000 karakterden uzun
+ERROR: 'use when' has to describe the situation in one sentence	HATA: 'use when' hangi durumda gerektiğini bir cümleyle anlatmalı
+ERROR: 'words' is empty: other words for the same situation, with commas	HATA: 'words' boş: aynı durumu anlatan başka kelimeler, virgülle
+ERROR: a test only calls tasks. Put this into a task of the base test, with an upper limit for the wait: %s	HATA: test sadece task çağırır. Bunu base test'te bir task'a koy, beklemenin üst sınırı olsun: %s
+ERROR: the code has a character that is not ASCII	HATA: kodda ASCII olmayan bir karakter var
+ERROR: the name has only small letters, digits and "-", at most 40: %s	HATA: adda sadece küçük harf, rakam ve "-" olur, en fazla 40 karakter: %s
+ERROR: the section '%s' is missing	HATA: '%s' bölümü yok
+ERROR: this is forbidden in a generated test, put it into a task of the base test: %s	HATA: bu, üretilen testte yasak. Base test'te bir task'a koy: %s
+ERROR: write it in English, line %s	HATA: İngilizce yaz, satır %s
+It replaces the one that is there. The difference:	Var olanın yerine geçecek. Farkı:
+Not stored, correct these first: %s	Kaydedilmedi, önce bunları düzelt: %s
+Not stored. To correct it: %s	Kaydedilmedi. Düzeltmek için: %s
+Note: the library cannot be reached: %s. The AI works with the copies in .opencode/skills	Not: kütüphaneye ulaşılamıyor: %s. AI, .opencode/skills içindeki kopyalarla çalışıyor
+Note: the library has another technique with this name, not taken over: %s	Not: kütüphanede aynı adda başka bir teknik var, bu alınmadı: %s
+Note: there is no technique with this name, taken out of %s: %s	Not: bu adda teknik yok, %s içinden çıkarıldı: %s
+Stored: %s. Every OpenCode session that is started from now on knows it	Kaydedildi: %s. Bundan sonra açılan her OpenCode oturumu bunu biliyor
+TECHNIQUE	TEKNİK
+The AI does not use %s any more. It was kept: %s	AI artık %s tekniğini kullanmıyor. Kartı saklandı: %s
+The AI has written down %s technique(s), they wait for your approval: %s	AI'ın yazdığı %s teknik onayını bekliyor: %s
+The AI knows no technique yet. In OpenCode: %s	AI'ın bildiği teknik yok. OpenCode'da: %s
+Use when: %s	Ne zaman: %s
+WARNING: %s characters. Keep it short, the model reads all of it	UYARI: %s karakter. Kısa tut, model hepsini okuyor
+WARNING: 'use when' and 'words' have %s characters together. The AI reads them in every session: one sentence and a few words are enough	UYARI: 'use when' ile 'words' birlikte %s karakter. AI bunu her oturumda okuyor: bir cümle ve birkaç kelime yeter
+WARNING: Req IDs of one project do not belong into a technique: %s	UYARI: tek projenin Req ID'si tekniğe yazılmaz: %s
+WARNING: names in the code that are not in the files named as source. New, or made up? %s	UYARI: kodda, kaynak gösterilen dosyalarda geçmeyen adlar var. Yeni mi, uydurma mı? %s
+WARNING: no source is named (// source: file:line). Was this seen in a file, or only described?	UYARI: kaynak yazılmamış (// source: dosya:satır). Dosyada mı görüldü, yoksa sadece anlatıldı mı?
+WARNING: there is no code. A technique without an example is hard to follow	UYARI: kod yok. Örneği olmayan tekniği uygulamak zor
+WARNING: this is close to a technique that is there already: %s. If it is the same, change that one: %s	UYARI: var olan bir tekniğe çok benziyor: %s. Aynısıysa onu düzelt: %s
+WARNING: this source does not exist here: %s	UYARI: kaynak gösterilen dosya burada yok: %s
+Waits for your approval: %s	Onayını bekliyor: %s
+Words: %s	Kelimeler: %s
+You wrote or corrected this test by hand. If there is a technique in it that the AI should know: %s	Bu testi elle yazdın ya da düzelttin. İçinde AI'ın bilmesi gereken bir teknik varsa: %s
+there is no technique '%s'. The names: %s	'%s' adında teknik yok. Var olanlar: %s
+there is nothing to approve: %s does not exist. The AI writes it with %s	onaylanacak bir şey yok: %s bulunamadı. AI bunu şununla yazar: %s
 there is no .sv or .svh file below %s	%s altında .sv ya da .svh dosyası yok
 the folder %s does not exist or is not visible from this machine	%s klasörü yok ya da bu makineden görünmüyor
 there is no SystemVerilog file below %s	%s altında SystemVerilog dosyası yok

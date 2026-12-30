@@ -36,6 +36,7 @@ finish() {  # always: leave the list with the good tests and close the summary
 trap finish EXIT; trap "note 'stopped (signal)'; exit 130" INT TERM HUP
 
 # ----------------------------------------------- Checks before the run ------
+tools/technique.sh sync > /dev/null      # what was approved since the last run, also in other projects
 RTL_REV=$(svn_rev "$RTL_DIRS"); TB_REV=$(svn_rev "$TB_DIRS"); VSIM_VER=$(vsim_version); SKILL_VER=$(skill_version)
 note '=== nightly run %s' "$(now)"
 note 'host=%s rtl=[%s] tb=[%s] vsim=[%s] skill=%s model=%s' "$(hostname)" "$RTL_REV" "$TB_REV" "${VSIM_VER:-not found}" "$SKILL_VER" "${MODEL:-opencode.json}"
@@ -60,16 +61,17 @@ request() {  # <tc> <yaml>
   printf 'Write the UVM test for test case %s.\n\nThe only file you write: tests/generated/%s.svh\nClass name: %s\nLanguage of the file: English, comments and messages included.\n' "$1" "$1" "$1"
   yaml_filled "$2" example && printf 'Example to follow: tests/examples/%s.svh\n' "$(yaml_get "$2" example | head -1 | sed 's/\.svh$//')"
   [ -z "$LIBRARY" ] || tools/library.sh template "$1"
+  tools/technique.sh request "$1"
   yaml_filled "$2" reject_note && printf '\nTHIS TEST WAS REJECTED BEFORE. Reason: %s\nDo not repeat the same mistake.\n' "$(yaml_get "$2" reject_note)"
   printf '\nTest case:\n---\n'; grep -v -E '^(#|approved_by:|approval_date:|reject_note:)' "$2" | tr -d '\r'
 }
 ai_write() {  # 0 file ready, 10 MISSING, 20 model error, 30 unauthorized write
-  local tc=$1 yaml=$2 test="tests/generated/$1.svh" d="log/$1" i rc
+  local tc=$1 yaml=$2 test="tests/generated/$1.svh" d="log/$1" i rc ask
   [ -f "$test" ] && mv "$test" "$d/previous_test.svh"
-  write_list "$tc"; echo "$tc $(date +%s)" > log/.active_tc
+  write_list "$tc"; ask=$(request "$tc" "$yaml"); echo "$tc $(date +%s)" > log/.active_tc
   for ((i = 1; i <= AI_RETRIES; i++)); do
     manifest "tests/generated/$tc\.svh" > log/.before
-    oc_ask test-writer "$AI_TIMEOUT" "$(request "$tc" "$yaml")" "$d/ai.txt" "$d/ai_error.txt"; rc=$?
+    oc_ask test-writer "$AI_TIMEOUT" "$ask" "$d/ai.txt" "$d/ai_error.txt"; rc=$?
     changed_outside log/.before "tests/generated/$tc\.svh" > "$d/unauthorized.txt"
     [ -s "$d/unauthorized.txt" ] && return 30
     rm -f "$d/unauthorized.txt"
@@ -96,7 +98,7 @@ from_library() {  # <tc>: 0 if the accepted test of the same requirement in anot
 
 # ------------------------------------------------- One test case ------------
 process() {
-  local tc=$1 state yaml test d req seed rc is_new=0 passed=0 total=0 reason='' reason_ui='' failing='' start t0
+  local tc=$1 state yaml test d req seed rc x is_new=0 passed=0 total=0 reason='' reason_ui='' failing='' start t0
   state=$(tc_find "$tc") || return 0
   yaml="tc/$state/$tc.yaml"; test="tests/generated/$tc.svh"; d="log/$tc"
   if [ "$RERUN" = 1 ]; then
@@ -121,11 +123,14 @@ process() {
     AUTHOR="${MODEL:-$(sed -n 's/^[ \t]*"model":[ \t]*"\([^"]*\)".*/\1/p' opencode.json 2>/dev/null | head -1)}"
     if from_library "$tc"; then rc=0; else ai_write "$tc" "$yaml"; rc=$?; fi
     [ "$rc" != 0 ] || [ -z "$LIBRARY" ] || tools/library.sh stamp "$tc"
+    [ "$rc" != 0 ] || tools/technique.sh stamp "$tc"
     case $rc in
       0) MODEL_ERRORS=0 ;;
       10) tc_move "$tc" missing; MODEL_ERRORS=0; reason_ui=$(head -1 "$d/missing.txt" | sed 's/^[^A-Za-z]*//' | cut -c1-160); reason=$reason_ui
           printf '%s\n' "$reason" | turkish > /dev/null && reason="see $d/missing.txt"      # the model did not write in English
-          note '%s: missing | %s' "$tc" "$(both "$reason" "$reason_ui")"; return 0 ;;
+          note '%s: missing | %s' "$tc" "$(both "$reason" "$reason_ui")"
+          x=$(grep -m1 -oE 'technique[- ][a-z0-9]+(-[a-z0-9]+)*' "$d/missing.txt" | sed 's/^technique[- ]//'); ! technique_file "$x" > /dev/null || note '  its tasks are not in this project yet. In OpenCode: %s' "/use-technique $x <interface>"
+          return 0 ;;
       20) MODEL_ERRORS=$((MODEL_ERRORS + 1)); note '%s: stays in approved | model error: %s' "$tc" "$(tail -1 "$d/ai_error.txt" | tr -d '\033' | cut -c1-160)"
           [ "$MODEL_ERRORS" -lt 2 ] || { note 'STOPPED: the model gave no answer for 2 test cases in a row'; exit 1; }
           return 0 ;;
@@ -148,7 +153,7 @@ process() {
   esac
 
   { echo "date=$(now)"; echo "host=$(hostname)"; echo "vsim=$VSIM_VER"; echo "rtl=$RTL_REV"; echo "tb=$TB_REV"; echo "author=$AUTHOR"
-    echo "skill=$SKILL_VER"; echo "test_sha=$(sha "$test")"; echo "yaml_sha=$(sha "$yaml")"; echo "command=$RUN_CMD"; } > "$d/info.txt"
+    echo "skill=$SKILL_VER"; echo "technique=$(tools/technique.sh of "$test" | paste -sd' ' -)"; echo "test_sha=$(sha "$test")"; echo "yaml_sha=$(sha "$yaml")"; echo "command=$RUN_CMD"; } > "$d/info.txt"
   t0=$(date +%s)
   for seed in $SEEDS; do
     total=$((total + 1))
@@ -195,3 +200,4 @@ if ls tc/fail/*.yaml tc/not_compiled/*.yaml > /dev/null 2>&1; then
   fi
 fi
 tools/req_log.sh > /dev/null 2>&1      # log/req_log.csv: which log checked which requirement
+if ls code_drafts/techniques/*.md > /dev/null 2>&1; then note 'The AI has written down %s technique(s), they wait for your approval: %s' "$(ls code_drafts/techniques/*.md | wc -l)" 'tools/technique.sh approve'; fi

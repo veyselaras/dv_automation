@@ -97,7 +97,7 @@ yaml_set_block() {  # <file> <field> <text file>: writes the text word for word 
     END { if (!done) put() }' "$1" > "$tmp" && cat "$tmp" > "$1"
   rm -f "$tmp"
 }
-FIELDS='req req_text vp_test stimulus expected checker example library open_questions approved_by approval_date reject_note'
+FIELDS='req req_text vp_test stimulus expected checker example technique library open_questions approved_by approval_date reject_note'
 one_line() { tr -s ' \t\r\n' ' ' | sed -e 's/^ //' -e 's/ $//'; }
 
 # ---------------------------------------------------------- Test case --------
@@ -118,6 +118,14 @@ tc_find() {  # <tc> -> the state folder it is in
 tc_move() {  # <tc> <target state>
   local d; d=$(tc_find "$1") || return 1
   [ "$d" = "$2" ] || mv "tc/$d/$1.yaml" "tc/$2/$1.yaml"
+}
+
+# A technique is a way of doing things that comes back, see tools/technique.sh
+TECHNIQUES="${LIBRARY:+$LIBRARY/}techniques"
+technique_names() { tr -d '\r' | tr ',;\n\t' '    ' | tr -s ' ' '\n' | grep . | grep -v -x -i -E 'none|-' | sed -e 's|.*/||' -e 's/\.md$//' -e 's/^technique-//' | sort -u; }      # one per line
+tc_techniques() { yaml_get "$1" technique | technique_names; }      # <yaml>: the techniques it names
+technique_file() {  # <name> -> the file it is in: where it is stored, or the copy of this project if the library cannot be reached
+  local f; for f in "$TECHNIQUES/$1.md" ".opencode/skills/technique-$1/SKILL.md"; do [ -n "$1" ] && [ -f "$f" ] && { printf '%s' "$f"; return 0; }; done; return 1
 }
 
 req_ids() { yaml_get "$1" req | grep -oE "$REQ_PATTERN" | sort -u; }
@@ -472,13 +480,13 @@ need_english() {  # <text>: free text that goes into a record
 
 # ------------------------------------------------- Write guard for the AI ----
 # Taken before and after an AI call. A difference means the model wrote outside its own file.
-# tc/ and tests/rejected are left out: you may be approving or rejecting at the same time, and the model cannot write there.
+# tc/, tests/rejected and the techniques are left out: you may be approving or rejecting at the same time, and the model cannot write there.
 manifest() {  # <path pattern to leave out>
   # shellcheck disable=SC2086
   { find $RTL_DIRS $TB_DIRS -type f \( -name '*.sv' -o -name '*.svh' -o -name '*.v' -o -name '*.vh' -o -name '*.vhd' \
          -o -name '*.vhdl' -o -name '*.sva' \) -printf '%p %s %T@\n'
     find tests prompt req vp .opencode tools checker_tests ./*.sh AGENTS.md opencode.json opencode.jsonc Makefile checker_locks.csv fail_decisions.csv -type f -printf '%p %s %T@\n'
-  } 2>/dev/null | grep -v -E "^(tests/rejected/[^ ]*|$1${GUARD_EXCLUDE:+|$GUARD_EXCLUDE}) " | sort -u
+  } 2>/dev/null | grep -v -E "^(tests/rejected/[^ ]*|\.opencode/skills/technique-[^ ]*|$1${GUARD_EXCLUDE:+|$GUARD_EXCLUDE}) " | sort -u
 }
 changed_outside() {  # <earlier manifest> <allowed path pattern>: files that changed without permission
   local new; new=$(mktemp) || return 1

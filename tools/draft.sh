@@ -17,7 +17,7 @@ set_text() {  # <yaml>
   if [ -s "$t" ]; then rs_quoted "$1" new >> "$t"; yaml_set_block "$1" req_text "$t"; fi
   rm -f "$t"
 }
-model_there() { oc_ready analyst || { [ "$SCREEN_ERR" = 1 ] && L_REASON=$L_REASON_UI; die '%s' "$L_REASON"; }; ready=1; }
+model_there() { tools/technique.sh sync > /dev/null; oc_ready analyst || { [ "$SCREEN_ERR" = 1 ] && L_REASON=$L_REASON_UI; die '%s' "$L_REASON"; }; ready=1; }
 valid() { printf '%s' "$1" | grep -q -x -E "$REQ_PATTERN" || die "invalid Req ID: '%s'" "$1"; [ -f "req/$1.txt" ] || die '%s does not exist. First run: %s' "req/$1.txt" 'tools/split_reqs.sh'; }
 show_req() {  # <req id>
   local related
@@ -133,7 +133,11 @@ for r in $selected; do
   [ -z "$bad" ] || die '%s: a protected file changed during the AI call, stopped: %s' "$r" "$bad"
   new=$(ls tc/draft/"$o"_*.yaml 2>/dev/null)
   if [ -z "$new" ]; then say '%s: no draft (rc=%s), see %s' "$r" "$rc" "log/draft/$r.txt"; continue; fi
-  for y in $new; do set_text "$y"; yaml_set "$y" approved_by ''; yaml_set "$y" approval_date ''; done
+  for y in $new; do
+    set_text "$y"; yaml_set "$y" approved_by ''; yaml_set "$y" approval_date ''
+    x=''; t=''; for n in $(tc_techniques "$y"); do if technique_file "$n" > /dev/null; then x="${x:+$x, }$n"; else t="${t:+$t, }$n"; fi; done
+    [ -z "$t" ] || { yaml_set "$y" technique "$x"; say 'Note: there is no technique with this name, taken out of %s: %s' "$(tc_name "$y")" "$t"; }
+  done
   # shellcheck disable=SC2086
   if [ -n "$LIBRARY" ]; then tools/library.sh mark $new; known=$(lib_short "$(printf '%s' "$new" | head -1)"); [ -z "$known" ] || say '%s: %s' "$r" "$known"; fi
   # shellcheck disable=SC2086

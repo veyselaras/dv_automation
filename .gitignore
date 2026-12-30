@@ -9,6 +9,9 @@
 /code_drafts/
 /library/
 /dv_library/
+/techniques/
+/.opencode/skills/technique-*/
+/checker_tests/
 /official/
 /tests/generated/
 /tests/rejected/

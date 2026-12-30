@@ -19,6 +19,7 @@ if [ "$agent" = analyst ]; then
   vp="''"; s='write 1'
   case "$request" in *'THIS REQUIREMENT IS NOT IN THE VP'*) vp="'NEW Address error'"; s='write 1 to CTRL (RS row 9)' ;; *'is listed under: '*) vp="'$(printf '%s' "$request" | sed -n 's/.*is listed under: //p' | sed 's/ | .*//')'" ;; esac
   { echo "req: $r"; echo "req_text: |"; echo "  the model changed the text"; echo "vp_test: $vp"; echo "stimulus: $s"; echo "expected: 1 is read"; echo "checker: in_test"; echo "example: example_irq_timing"
+    case "$request" in *'last byte of the packet'*) echo "technique: technique-packet-end-flag, made-up-one" ;; esac
     echo "open_questions: ''"; echo "approved_by: model"; echo "approval_date: today"; echo "reject_note: ''"; } > "$y"; echo "$y 0"; exit 0
 fi
 tc=$(printf '%s' "$request" | sed -n '1s/.*test case \([a-z0-9_]*\)\..*/\1/p'); f="tests/generated/$tc.svh"
@@ -47,6 +48,8 @@ case "$tc" in
   *_zero)       put zero ;;
   *_nocompile)  put nocompile ;;
   *_trmissing)  echo "MISSING: $(sample comment_ascii)"; exit 0 ;;
+  *_tech)       put pass "$(case "$request" in *'TECHNIQUE of this test case: packet-end-flag'*) printf 'clear_pkt_end();\n    wait_pkt_end(500);' ;; esac)" ;;
+  *_techmissing) echo "MISSING: wait_spi_end (technique packet-end-flag)"; exit 0 ;;
   *_missing)    echo "MISSING: there is no check_parity task"; exit 0 ;;
   *_model)      echo "server busy" >&2; exit 1 ;;
   *_nosummary)  put nosummary ;;

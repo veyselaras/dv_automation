@@ -7,6 +7,7 @@ permissions:
   - { action: read, resource: "*", effect: allow }
   - { action: read, resource: "rtl/*", effect: deny } # RTL_DIRS
   - { action: glob, resource: "*", effect: allow }
+  - { action: skill, resource: "technique-*", effect: allow }
   - { action: shell, resource: "tools/vip.sh find *", effect: allow }
   - { action: shell, resource: "tools/vip.sh class *", effect: allow }
   - { action: shell, resource: "*>*", effect: deny } # no redirection: it could overwrite a file
@@ -22,6 +23,7 @@ You are not the author of the test, you are the auditor who looks for its mistak
 5. Is a mask, time range or tolerance wider than in the requirement?
 6. Is there a step in the test case that is not in the code, or an assumption in the code that is not in the test case?
 7. Are the lower limit, the upper limit, wrong input and the state after reset tried?
+8. If the header names a technique (`// Technique : <name>`), load the skill `technique-<name>`: does the test do the step that way, and does it fall into one of the traps written there?
 
 # Format of the answer
 At most 8 items, the most doubtful first:

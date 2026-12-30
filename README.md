@@ -44,7 +44,17 @@ Approval, compile, simulation, review and acceptance are the same for all four: 
 
 The library holds requirement texts and tests of several projects. Projects whose data must not be mixed need different folders. The records of a project name the project a template came from (`PROJECT` in `settings.sh`).
 
-RS, VP, test cases, the library and VIP documents stay inside: before any text goes to a model, the scripts check in `opencode.json` that only a model on a private address is allowed and that sharing is off. Otherwise they stop.
+### Techniques: the memory of the AI
+
+A technique is a way the team does something that comes back. Example: the subscriber sees the last data of a packet and sets a flag in the interface, the test waits for the flag. A model forgets this with its session, so it is written down once:
+
+1. `/learn <how you do it, in your own words> <files>`: the model reads the code, separates what is always the same from what belongs to one interface, and writes a card: when to use it, how it works, the code for each place, the traps. It also does this by itself when it meets a way of doing things that will be needed again.
+2. `tools/technique.sh approve <name>`: the script checks the card (the part for the test only calls tasks, the names are in the files it refers to, no other card says the same), a person reads it and says yes.
+3. From then on every OpenCode session sees for which situation each technique is. The model opens the one that fits when it drafts a test case, writes a test or writes testbench code. A test case can also name one in its field `technique`, then the night run gives it to the model in any case. If the project does not have the tasks for it yet, `/use-technique <name> <interface>` drafts them.
+
+A test names the technique it uses in its header (`// Technique : packet-end-flag`). The review packet says who approved it and warns if the code does not do it. Accepted and rejected tests are added to the card, so the next test is told about the mistakes of the last one. With `LIBRARY` all projects share the techniques. A technique shows the way, never a value: limits and expected results come from the requirement.
+
+RS, VP, test cases, the library, the techniques and VIP documents stay inside: before any text goes to a model, the scripts check in `opencode.json` that only a model on a private address is allowed and that sharing is off. Otherwise they stop.
 
 ## Files
 
@@ -66,10 +76,11 @@ RS, VP, test cases, the library and VIP documents stay inside: before any text g
 | `tools/lang_check.sh` | Finds text that is not in English in evidence and testbench |
 | `tools/vip.sh` | `index`: documents below `VIP_DIRS` (HTML, PDF, text) as text with their pages, names in the sources. `find <words>`: pages, definitions, lines of the examples; HTML comes before PDF if both have it. `class <name>`: its fields and functions |
 | `tools/library.sh`, `library.awk` | Memory for all projects: without an argument what is in it, `show <interface>` the versions and their differences, `compare` this RS with it (`req/library.csv`), `import` / `remember` old projects, `keep` the checker files of a version, `rename` |
+| `tools/technique.sh` | The techniques the AI knows: without an argument the list with how often each was used and what waits for approval, `approve`, `show`, `edit`, `forget` |
 | `tools/scan_vip.sh`, `scan_old.sh`, `fail_digest.sh` | Read-only: classes of a VIP folder, inventory of old tests, digest of a failure |
 | `tb/dv_common/` | Common layer: test tasks, scoreboard and packet subscriber base classes, check counters, test of a checker, messages with a requirement ID for existing checkers |
-| `.opencode/` | 4 agents with their permissions, 23 commands (prompts), 1 skill |
-| `prompt/` | Tasks and constants a test may use; template (`tc_template.yaml`) and example of a test case; `convert_template.sh` for lists with an unusual layout |
+| `.opencode/` | 4 agents with their permissions, 25 commands (prompts), the skill with the rules for a test, and a copy of each technique |
+| `prompt/` | Tasks and constants a test may use; template (`tc_template.yaml`) and example of a test case; format of a technique with an example (`technique_template.md`); `convert_template.sh` for lists with an unusual layout |
 | `docs/sample_review_packet.md` | A review packet from the example project |
 | `example_project/` | A made-up timer to try the flow, with an RS and a VP that has mistakes on purpose |
 | `selftest/run.sh` | Tries the scripts with a fake model and a fake simulator, does not touch a project |
@@ -93,7 +104,7 @@ OpenCode V2 is needed: V1 ignores the permission files, the scripts do not start
 
 | Tried | Not tried |
 | --- | --- |
-| Scripts: 291 checks with a fake log and a fake model (bash 5.2; gawk, mawk, busybox awk) | Questa, a real Questa log, the Makefile of a real project, bash 4.2 to 4.4 |
+| Scripts: 341 checks with a fake log and a fake model (bash 5.2; gawk, mawk, busybox awk) | Questa, a real Questa log, the Makefile of a real project, bash 4.2 to 4.4 |
 | Common layer and example tests: simulated with UVM 2020 (Verilator), compiled without errors with UVM 1.1d and 1.2 (slang) | Connection to a commercial VIP |
 | Test of a checker, real simulation: the scoreboard and the subscriber of the example pass 8 of 8 cases each. Three subscribers that were broken on purpose fail (upper limit too wide; a masked byte and a forgotten duration; a wrong constant) | A checker that takes the item of a commercial VIP |
 | Requirement IDs in existing checkers (`req_ids.sh`): 3,919 messages in 1,062 files of two open-source UVM testbenches, compared with a real parser: apart from the messages and the counting the code is the same. 35 messages in many styles of checks, simulated with all 625 combinations of their inputs: same errors, same order of statements | Checkers of a real project |
@@ -101,6 +112,7 @@ OpenCode V2 is needed: V1 ignores the permission files, the scripts do not start
 | Packet subscriber: 29 cases (late, early, corrupted, missing, extra, never sent, reset in the middle, wrong time unit...) | Real traffic with long periods |
 | `vip.sh`: 25 questions to the HTML reference of UVM 1.2 (right page among the first three 24 times), 3 PDF manuals (140 pages), a made-up manual in 9 HTML layouts (no sentence lost, right page first in 108 of 108 searches), class references of Doxygen and Javadoc | Documents of a commercial VIP |
 | Library: recognizes 34 of 37 made-up requirements that were not used to build it (the other 3 are known ones that it calls new), 25 pairs that differ in one sign, value or word are never called the same, 500 requirements against 2,000 texts in 4 to 26 s. Three projects one after the other with real simulation: the tests of the third came from the library, without a model | Real requirements of several projects |
+| Techniques: the flag for the end of a packet from the template, in real simulation (6 of 6 waits end with the last byte, also after a reset in the middle of a packet; a packet that never comes is an error). Two tests with it, from the test case to the acceptance, with OpenCode 2.6.7, a scripted model and real simulation | Which technique the real model chooses, cards written from real code |
 | `scan_vip.sh`: compared with a real parser on the 328 classes of the UVM library | A real VIP folder, encrypted files |
 | Reading of lists: 144 generated files compared with a reference parser, 68 kinds of requirement cells (ranges, short forms, typing mistakes), 3000 requirements with 6000 VP rows | A real RS and VP |
 | Permissions of the agents and the commands: OpenCode 2.6.7 with a fake model server | Quality of the answers of the real model |

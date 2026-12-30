@@ -16,6 +16,9 @@ start=$(date +%s)
 show() { printf '\n'; say "$1"; yaml_get "$y" "$2" | sed 's/^/  | /'; }
 echo "===== $tc ($(yaml_get "$y" req))"
 show 'REQUIREMENT' req_text; show 'EXPECTED RESULT' expected; show 'STIMULUS' stimulus; show 'CHECKER' checker
+if yaml_filled "$y" technique; then
+  show 'TECHNIQUE' technique; for t in $(tc_techniques "$y"); do printf '  |   (%s)\n' "$(tools/technique.sh when "$t")"; done
+fi
 if yaml_filled "$y" vp_test; then show 'TEST IN THE VP' vp_test; fi
 if yaml_filled "$y" library; then show 'KNOWN FROM EARLIER PROJECTS' library; fi
 if yaml_filled "$y" reject_note; then show 'EARLIER REJECT NOTE' reject_note; fi

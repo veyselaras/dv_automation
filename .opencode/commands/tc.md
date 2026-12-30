@@ -43,6 +43,7 @@ expected: |
   - (which output or register, which value, within which time)
 checker: in_test
 example: (the closest of the example tests above, empty if none fits)
+technique: ''
 open_questions: |
   - (question to the owner of the requirement)
 approved_by: ''
@@ -56,6 +57,13 @@ If there is no question write `open_questions: ''`. A script adds the field `lib
 - It is not in the VP, but one of the tests there uses the same interface and the same setup: the name of that test. The requirement will be added to it. If the names above are not enough to decide, read the files of 1 or 2 tests.
 - No test fits: `'NEW <short name>'`.
 - No VP was read: `''`.
+
+# The technique field
+A technique is a way this team does a step that comes back. The ones that exist, and when to use them:
+
+!`tools/technique.sh list`
+
+If one fits a step of the stimulus, load the skill `technique-<name>`, write the step so that it can be done that way, and write its name into the field. The person who approves sees it, and the test is written that way. Most test cases need none: then `''`. Never a name that is not in this list.
 
 # The checker field
 - `in_test`: a result measured with one read or one event

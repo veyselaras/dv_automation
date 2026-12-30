@@ -21,7 +21,7 @@ for y in "$@"; do
   tc_find "$tc" > /dev/null 2>&1 || E 'the same name is in more than one tc folder'
   grep -q "$(printf '\t')" "$y" && E 'there is a tab in the file, YAML uses spaces'
   for a in $FIELDS; do
-    s=$(grep -c -E "^$a:" "$y"); case "$a$s" in vp_test0|library0) continue ;; esac      # no VP, no library
+    s=$(grep -c -E "^$a:" "$y"); case "$a$s" in vp_test0|library0|technique0) continue ;; esac      # no VP, no library, no technique
     [ "$s" = 1 ] || E "field '%s' is there %s times, it must be there once" "$a" "$s"
   done
   for a in $(grep -oE '^[A-Za-z_][A-Za-z0-9_]*:' "$y" | tr -d ':' | sort -u); do
@@ -70,9 +70,10 @@ for y in "$@"; do
   if yaml_filled "$y" example; then
     o=$(yaml_get "$y" example | head -1); [ -f "tests/examples/${o%.svh}.svh" ] || E 'there is no example test %s' "tests/examples/${o%.svh}.svh"
   else W "field 'example' is empty, the model will write without an example"; fi
+  for a in $(tc_techniques "$y"); do technique_file "$a" > /dev/null || E "there is no technique '%s'. The names: %s" "$a" 'tools/technique.sh'; done
   yaml_get "$y" expected | grep -q -i -E "$VAGUE" && W 'the expected result is vague: write a value, signal or time that can be measured'
   # The test case is evidence: everything except the copied requirement text must be in English
-  for a in stimulus expected example open_questions reject_note; do
+  for a in stimulus expected example technique open_questions reject_note; do
     hit=$(yaml_get "$y" "$a" | turkish_lines 1); [ -z "$hit" ] || E "field '%s' is not in English, line %s" "$a" "$hit"
   done
   case "$t" in 'NEW '*) hit=$(printf '%s' "$t" | turkish_lines 1); [ -z "$hit" ] || E "field '%s' is not in English, line %s" vp_test "$hit" ;; esac

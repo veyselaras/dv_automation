@@ -61,7 +61,26 @@ Sonrası kendiliğinden olur: `accept.sh` kabul ettiğin her testi isteriyle bir
 
 Onay, derleme, koşu ve inceleme dördünde de aynıdır. Kütüphanede birden çok projenin ister metni ve testi yan yana durur: verisi karışmaması gereken projelere ayrı klasör ver. Kayıtlarda testin geldiği projenin adı geçer: `PROJECT` satırına başka projenin kaydında görünebilecek bir ad yaz. Klasörü yedekle, dışarı koyma.
 
-## 5. Hangi dosya ne yapar
+## 5. Teknikler: AI'ın hafızası
+
+Teknik, ekibinizin tekrar tekrar kullandığı bir yoldur. Örnek: subscriber paketin son verisini görünce interface'teki `uart_end` sinyalini 1 yapar, test bunu bekler. Bir kez öğretirsin, sonra her oturumda bilir:
+
+1. OpenCode'da kendi cümlenle anlat (Türkçe olabilir), kullanıldığı dosyaları ekle:
+   `/learn uart'ta paketin son verisi gelince subscriber'da uart_end'i 1 yapıyoruz, test bunu bekliyor tb/uart_subscriber.svh tests/uart_basic.svh`
+   Model kodu okur, o arayüze özel olanı ayırır ve kartı yazar: ne zaman gerekir, nasıl çalışır, hangi yere hangi kod girer, tuzakları neler.
+2. Terminalde `tools/technique.sh approve <isim>`: kartı okur, `e` dersin. Onaylamadığın hiçbir şey kullanılmaz.
+3. Gereken task'lar bu projede yoksa OpenCode'da `/use-technique <isim> <arayüz>`: eksik parçaları taslak yazar, sen yerine koyup kilitlersin.
+
+Sonrasında bir şey yapman gerekmez:
+
+- AI her oturumda hangi tekniğin hangi durum için olduğunu görür, uyanı açıp uygular. `/tc` onu test case'in `technique` alanına yazar; onaylarken görürsün, elle de yazabilirsin.
+- Testin başında `// Technique : <isim>` durur. İnceleme paketi tekniği kimin onayladığını yazar, test onu gerçekten kullanmıyorsa uyarır.
+- Kabul ve ret sonuçları karta eklenir: bir testte yapılan hata sonraki teste baştan söylenir.
+- Model tekrar edecek başka bir yol görürse kendisi de kart yazar. Bekleyenleri sabah özeti ve `tools/technique.sh` gösterir.
+
+Eski testlerinden topluca çıkarmak için `/scan-old`: en önemli 3 tekniğin kartını da yazar. `LIBRARY` doluysa teknikler bütün projelerinde ortaktır. Teknik yolu gösterir, değer vermez: limit ve beklenen sonuç yine requirement'tan gelir.
+
+## 6. Hangi dosya ne yapar
 
 | Dosya | Ne yapar |
 | --- | --- |
@@ -82,17 +101,19 @@ Onay, derleme, koşu ve inceleme dördünde de aynıdır. Kütüphanede birden �
 | `tools/lang_check.sh [klasör]` | Kanıtta, testbench'te ya da log'da kalan Türkçeyi satırıyla gösterir. Argümansız: hepsi |
 | `tools/vip.sh` | VIP dokümanlarını ve kaynaklarını aranabilir yapar: `index`, `find <kelime>`, `class <sınıf>`. Aynı aramayı elle sen de yapabilirsin |
 | `tools/library.sh` | Projeler arası hafıza (bölüm 4): argümansız içindekiler, `show`, `compare` (`req/library.csv`), `import`, `remember`, `keep`, `rename` |
+| `tools/technique.sh` | AI'ın bildiği teknikler (bölüm 5): argümansız liste ve onay bekleyenler, `approve`, `show`, `edit`, `forget` |
 | `tools/scan_vip.sh` | VIP klasöründen transaction sınıflarını, zaman fonksiyonlarını ve zaman birimini çıkarır. Sadece okur |
 | `tb/dv_common/base_packet_subscriber.svh` | Sabit paket: içerik, periyot, ilk paket, paket süresi. Projede sadece `setup()` yazılır |
 | `tb/dv_common/packet_watchdog.svh` | Hiç gelmeyen paketi yakalar, mevcut subscriber'a da eklenir |
-| `.opencode/` | 4 agent, 23 komut (hazır promptlar), `uvm-test` skill'i |
-| `tr/rehber.md` | İçeride yapılacaklar sırayla, öneriler, 23 promptun metni |
+| `.opencode/` | 4 agent, 25 komut (hazır promptlar), `uvm-test` skill'i ve tekniklerin kopyası |
+| `tr/rehber.md` | İçeride yapılacaklar sırayla, öneriler, 25 promptun metni |
 | `tr/gunluk_kontrol_listesi.md` | Günlük akış, 1 sayfa |
 | `prompt/tc_template.yaml` | Test case şablonu: alanlar, kim doldurur, biçim kuralları |
+| `prompt/technique_template.md` | Teknik kartının biçimi ve dolu bir örnek (paketin son verisini bekleme) |
 | `prompt/convert_template.sh` | Düzeni farklı CSV'yi çeviren script'in şablonu, `/csv-script` bunu kullanır |
 | `prompt/example_tc.yaml`, `docs/sample_review_packet.md` | Örnek test case ve doldurulmuş inceleme paketi |
 
-## 6. SVN
+## 7. SVN
 
 ```bash
 svn propset svn:ignore -F - . <<< $'build\ncode_drafts\nopencode.json\nvip_text\ntr'   # tr'yi depoya koyacaksan \ntr kısmını çıkar
@@ -102,6 +123,7 @@ svn propset svn:needs-lock '*' <kilitli checker dosyaları>     # çalışma kop
 # günlük commit
 svn add --force -q tc tests reviews req vp checker_locks.csv checker_tests
 [ -f fail_decisions.csv ] && svn add --force -q fail_decisions.csv
+[ -d techniques ] && svn add --force -q techniques              # LIBRARY boşsa teknikler burada durur
 svn add --force -q log/accepted.csv log/independent_review.csv log/rejected.csv   # karar kayıtları
 svn status | awk '/^!/ { print $2 }' | xargs -r svn rm -q
 svn commit -m "tc_demo_001_01: REQ-DEMO-001 accepted"
@@ -112,7 +134,7 @@ Commit mesajları da kayıttır, İngilizce yaz.
 Resmi koşunun kanıtı `official/` altına yazılır, kendi arşiv kuralına göre sakla.
 Gece koşusu için ayrı bir çalışma kopyası kullan: `nightly.sh` test listesini ve derleme klasörünü değiştirir, gündüz işinle çakışır.
 
-## 7. Deneme projesi
+## 8. Deneme projesi
 
 `example_project/` uydurma bir zamanlayıcıdır. Gerçek projeden önce akışı bununla dene:
 
@@ -135,11 +157,11 @@ tools/lock.sh "scoreboard timer_sb" "trial" tb/demo_env.svh
 tools/lock.sh "subscriber status_sub" "trial" tb/demo_env.svh
 ```
 
-## 8. Ne denendi, ne denenmedi
+## 9. Ne denendi, ne denenmedi
 
 | Denendi | Denenmedi |
 | --- | --- |
-| Script'ler: sahte log ve sahte modelle 291 kontrol (bash 5.2; gawk, mawk, busybox awk) | Senin Makefile'ın, Questa 2020.1 ve 2025, gerçek Questa log'u |
+| Script'ler: sahte log ve sahte modelle 341 kontrol (bash 5.2; gawk, mawk, busybox awk) | Senin Makefile'ın, Questa 2020.1 ve 2025, gerçek Questa log'u |
 | CSV okuma: 144 uydurma dosya Python'un okuyucusuyla karşılaştırıldı; 68 farklı ID yazımı (aralık, kısaltma, yazım hatası); 3000 requirement ve 6000 VP satırı | Senin RS ve VP dosyaların |
 | SV dosyaları ve örnek testler: UVM 2020 ile gerçek simülasyon (Verilator), UVM 1.1d ve 1.2 ile hatasız derleme (slang) | QVIP bağlantısı, eski bash (4.2-4.4) |
 | Checker sınaması, gerçek simülasyonla: örnek projenin scoreboard'u ve subscriber'ı 8 durumun 8'ini geçti. Bilerek bozduğum üç subscriber kaldı (üst limit geniş; maskelenmiş byte ve unutulmuş süre; yanlış sabit) | QVIP'nin kendi transaction'ını alan checker |
@@ -148,6 +170,7 @@ tools/lock.sh "subscriber status_sub" "trial" tb/demo_env.svh
 | Paket subscriber'ı: 29 durum (geç, erken, bozuk, eksik, fazla, hiç gelmeyen, reset ortasında, yanlış zaman birimi...) | Uzun periyotlu gerçek trafik |
 | `vip.sh`: UVM 1.2'nin HTML referansına 25 soru (24'ünde doğru sayfa ilk üçte), 3 PDF kılavuz (140 sayfa), uydurma bir kılavuzun 9 farklı HTML düzeni (kayıp cümle yok, 108 aramanın hepsinde doğru sayfa ilk sırada), Doxygen ve Javadoc sınıf referansları | QVIP'nin gerçek dokümanları |
 | Kütüphane: geliştirirken kullanmadığım 37 uydurma isterin 34'ünü doğru sınıfa koydu (kalan 3'ü benzerdi, yeni dedi); tek işareti, değeri ya da kelimesi farklı 25 çiftin hiçbirine yanlışlıkla aynı demedi; 500 ister, 2000 metne karşı 4-26 saniye. Üç proje art arda gerçek simülasyonla: üçüncünün testleri modele sorulmadan kütüphaneden geldi ve geçti | Senin projelerinin gerçek isterleri |
+| Teknikler: paketin son verisini bekleme tekniği gerçek simülasyonda (6 bekleyişin 6'sı son byte ile aynı anda bitti, paketin ortasında reset olsa da; hiç gelmeyen paket hata verdi). Bu teknikle iki test, test case'ten kabule kadar: gerçek OpenCode 2.6.7, elle yazılmış model cevabı, gerçek simülasyon | DeepSeek'in doğru tekniği seçmesi, senin kodundan çıkacak kartlar |
 | `scan_vip.sh`: UVM kütüphanesinin 328 sınıfı üzerinde gerçek bir ayrıştırıcıyla (slang) karşılaştırma | Gerçek VIP klasörü, şifreli dosyalar |
 | Agent izinleri ve komutlar: gerçek OpenCode 2.6.7, sahte model sunucusu | DeepSeek'in bu promptlara vereceği cevabın kalitesi |
 | Dil denetimi: 425 bin satır açık kaynak SystemVerilog'da yanlış alarm yok | Senin projendeki register ve sinyal isimleri (Türkçe olan varsa `settings.sh` içinde `LANG_ALLOW`) |

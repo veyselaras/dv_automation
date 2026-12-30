@@ -271,6 +271,7 @@ if [ "$cmd" = apply ]; then      # <req>: test cases from the library if the tex
     v=''; if vp_there; then v=$(vp_of "$r" | head -1); [ -n "$v" ] || { v=$(yaml_get "$y" vp_test | one_line); v="NEW ${v#NEW }"; [ "$v" != 'NEW ' ] || v="NEW $r"; }; fi
     yaml_set "$tmp/$n.yaml" vp_test "$v"
     e=$(yaml_get "$y" example | head -1); [ -f "tests/examples/${e%.svh}.svh" ] || yaml_set "$tmp/$n.yaml" example ''
+    for a in $(tc_techniques "$tmp/$n.yaml"); do technique_file "$a" > /dev/null || { yaml_set "$tmp/$n.yaml" technique ''; break; }; done
     for a in open_questions approved_by approval_date reject_note; do yaml_set "$tmp/$n.yaml" "$a" ''; done
     printf '%s\t%s\n' "$tmp/$n.yaml" "$new" >> "$tmp/files"
   done

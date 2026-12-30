@@ -4,7 +4,7 @@
 
 - [ ] `DURDU` satırı varsa önce onu çöz: model, lisans, bozulan kilit ya da izinsiz yazma.
 - [ ] **forbidden**: `log/<tc>/check.txt`. Modelin hatasıysa `./reject.sh <tc> R9 "..."`. Force gerçekten gerekiyorsa task'ı wrapper'a sen yaz, gerekçesini ve Req ID'sini kilit notuna geç.
-- [ ] **missing**: `log/<tc>/missing.txt`. Task ya da sabiti ekle, `tools/lock.sh common "..." <dosya>`, sonra `mv tc/missing/<tc>.yaml tc/approved/`.
+- [ ] **missing**: `log/<tc>/missing.txt`. Bir tekniğin task'ı eksikse özet `/use-technique ...` komutunu yazar. Task ya da sabiti ekle, `tools/lock.sh common "..." <dosya>`, sonra `mv tc/missing/<tc>.yaml tc/approved/`.
 - [ ] **not_compiled**: `log/<tc>/compile.txt`. Küçük hatayı elle düzelt, `./nightly.sh --rerun <tc>`. Aynı hata 2 testte varsa skill'e kural olarak yaz.
 - [ ] **fail**: özetin sonunda kalan testler ilk hatalarına göre gruplu (`G1: 4 test ...`). Her gruptan bir teste bak: OpenCode'da `/analyze-fail <tc>`, sonra kararı sen ver:
 
@@ -39,12 +39,13 @@ Paketteki 4 maddenin Türkçesi: beklenen sonuç requirement'tan geliyor · uyar
 
 ## Akşam, çıkmadan
 
-- [ ] `svn update`, `svn status`, kabul edilenleri commit et (komutlar `tr/kurulum.md` bölüm 6'da).
+- [ ] `svn update`, `svn status`, kabul edilenleri commit et (komutlar `tr/kurulum.md` bölüm 7'de).
 - [ ] `tmux new -s night`, içinde `./nightly.sh --dry-run`. `PROVA TAMAM` gördüysen `./nightly.sh`, sonra Ctrl-b d.
 - [ ] VM'de ve VM'in koştuğu bilgisayarda uyku kapalı.
 
 ## Haftada bir
 
+- [ ] `tools/technique.sh`: onay bekleyen teknik var mı? Elle yazdığın bir testte yeni bir yol kullandıysan `/learn <ne yaptığın> <test dosyası>`.
 - [ ] `tools/weekly.sh`, `/summarize-rejects`. Beğendiğin kuralı skill'e ekle, `version` değerini 1 artır.
 - [ ] `tools/req_log.sh`: hiçbir log'da kontrol edilmeyen requirement kaldı mı? Liste `log/req_log.csv`: hangi log hangi requirement'ı kaç kez kontrol etmiş.
 - [ ] `tools/trace.sh`: test case'i olmayan requirement kaldı mı? `vp/update.csv` satırlarını VP'ye işle.
