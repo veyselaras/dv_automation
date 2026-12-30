@@ -374,7 +374,7 @@ VM’in içine al: derleme, dosyalar ve izinler aynı makinede olur, SSH ve payl
 
 VM’in Linux sürümü eski olsa da OpenCode çalışmalı: 2.6.7 sürümü [RHEL 7 çekirdeği ve glibc 2.17 ile yetinen](https://bun.sh/docs/installation) Bun 1.4.4 ile derlenmiş. RHEL 7’de denemedim, `opencode --version` cevap veriyorsa sorun yok.
 
-Rocky Linux için ayrı bir ayar yok. Eksik olabilecek paketler: `sudo dnf install subversion tmux unzip poppler-utils`. Script’ler Rocky 8 ve 9 ile aynı yaştaki bash, gawk ve GNU araçlarıyla 393 kontrolün hepsini geçti; Rocky’nin kendisinde denemedim.
+Rocky Linux için ayrı bir ayar yok. Eksik olabilecek paketler: `sudo dnf install subversion tmux unzip poppler-utils`. Script’ler Rocky 8 ve 9 ile aynı yaştaki bash, gawk ve GNU araçlarıyla 402 kontrolün hepsini geçti; Rocky’nin kendisinde denemedim.
 
 ```bash
 # İnternetli makinede: tek dosyalık program, yaklaşık 130 MB
@@ -396,6 +396,7 @@ OpenCode 2.6.7 ile sahte bir model sunucusu kurup şunları denedim:
 | --- | --- | --- |
 | V2, proje dışındaki klasörlere [varsayılan olarak izin veriyor](https://opencode.ai/docs/migrate-v1/) | Agent’larda her şey kapalı başlıyor, tek tek açılıyor | Yeni agent yazarsan ilk satır `"*"` için `deny` olsun |
 | `read` yasağı `grep` aracını kapsamıyor: RTL okuması kapalıyken grep, RTL satırını gösterdi | Hiçbir agent’ta grep yok | `RTL_DIRS` değişirse `tools/install.sh --permissions` |
+| İzin, dosyanın kendisine değil yoluna bakıyor: denemede kapalı bir RTL dosyası, projedeki bir link üzerinden okundu | RTL’e giden linkler de kapatılıyor, liste her AI çağrısından önce yenileniyor | RTL’in kopyasını başka klasöre koyarsan `RTL_DIRS` satırına ekle |
 | Yıldızlı shell izni (`tools/x.sh *` gibi) çıktı yönlendirmeyi engellemiyor: denemede model RTL dosyasının üstüne yazdı | Shell izni dört komutla sınırlı: `./compile.sh`, `tools/vip.sh find`, `tools/vip.sh class` ve `tools/technique.sh where`. İçinde `>` ya da `<` olan komut ayrıca yasak. 45 kaçış denemesinin hepsi reddedildi | Yıldızlı izin eklersen o iki yasak satırını da ekle |
 | `opencode run "/tc ..."` komutu açmıyor, metni tam yetkili `build` agent’ına yolluyor | Toplu işleri script açıp doğru agent’a veriyor | Eğik çizgili komutları sadece arayüzde kullan |
 | Shell aracı 2 dakikada komutu arka plana atıyor | Agent, derlemeyi 10 dakika süreyle çağırıyor | Bir şey yok |
