@@ -25,7 +25,7 @@ tools/setup.sh --apply               # bulduklarını tek tek gösterir, evet de
 tools/vip.sh index                   # VIP_DIRS doluysa bir kez: VIP dokümanlarını model için aranabilir yapar (bölüm 3)
 ```
 
-Güncelleme: `cd ~/dv_automation && git pull`, sonra projede yine `bash ~/dv_automation/tools/setup.sh .`. Değiştirmediğin dosyalar yenilenir, senin değiştirdiğin dosya kalır (yenisi yanına `.new` diye konur), ayarların kalır.
+Güncelleme: `cd ~/dv_automation && git pull`, sonra projede yine `bash ~/dv_automation/tools/setup.sh .`. Değiştirmediğin dosyalar yenilenir, senin değiştirdiğin dosya kalır (yenisi yanına `.new` diye konur), ayarların kalır. VM'e dosyaları tek tek taşıyabiliyorsan `dist/dv_update.sh` yeter: değişen her şey tek dosyada. Ev klasörüne koy, `bash ~/dv_update.sh /proje/yolu` yaz.
 
 Rocky Linux ya da RHEL: eksik olabilecek paketler için `sudo dnf install subversion tmux unzip poppler-utils`. Gerisi temel kurulumda var.
 

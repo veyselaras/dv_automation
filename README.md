@@ -85,6 +85,7 @@ RS, VP, test cases, the library, the techniques and VIP documents stay inside: b
 | `docs/sample_review_packet.md` | A review packet from the example project |
 | `example_project/` | A made-up timer to try the flow, with an RS and a VP that has mistakes on purpose |
 | `selftest/run.sh` | Tries the scripts with a fake model and a fake simulator, does not touch a project |
+| `dist/dv_update.sh` | The update in one text file, for machines to which files can only be brought one by one: `bash dv_update.sh /path/project` puts what has changed into `~/dv_automation`, checks it and starts `tools/setup.sh`. Written by `selftest/update_file.sh <commit the other machine has>` |
 | `selftest/versions.sh` | For changes to this package: run it in a clone before a commit, it writes `tools/versions.txt`, with which an update recognizes the files that nobody has changed |
 
 ## Installation
