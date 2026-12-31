@@ -405,7 +405,6 @@ Next: cd %s, then run: %s. It asks for the settings	Sıradaki: cd %s, sonra çal
 %s files updated	%s dosya güncellendi
 The permissions of the agents were out of date (RTL_DIRS, VIP_DIRS or a link to the RTL). They are corrected	Agent izinleri eskiydi (RTL_DIRS, VIP_DIRS ya da RTL'e giden bir link). Düzeltildi
 closed as well, because they lead there:%s	oraya giden şu linkler de kapatıldı:%s
-Variables of this terminal that lead to another copy of the project:	Bu terminalde projenin başka bir kopyasını gösteren değişkenler:
 As they are, that copy would be compiled and not this one. Shall they lead to this one? [Enter: yes, n: no]	Böyle kalırsa bu klasör değil o kopya derlenir. Bu klasörü göstersinler mi? [Enter: evet, h: hayır]
 Commands that are not known in this terminal: %s	Bu terminalde bulunmayan komutlar: %s
 Variables that the Makefile uses and that are not set in this terminal: %s	Makefile'ın kullandığı ama bu terminalde tanımlı olmayan değişkenler: %s
@@ -413,12 +412,26 @@ Start this in the terminal in which your tests run, after the command that fetch
 The variables of this terminal are kept in .dv_env, so it compiles in another terminal and in OpenChamber, too	Bu terminalin değişkenleri .dv_env dosyasında saklandı, artık başka terminalde ve OpenChamber'da da derlenir
 new setting in settings.sh: %s	settings.sh'e yeni ayar eklendi: %s
 STOPPED: only %s MB are free on the disk (settings.sh: MIN_FREE_MB)	DURDU: diskte sadece %s MB boş yer var (settings.sh: MIN_FREE_MB)
+With %s it runs without the window	%s ile penceresiz koşuyor
+Files are missing, for example those of a VIP. In which folder are they (several: with a space between them)? The paths are looked for there. Enter: go on without	Bazı dosyalar eksik, örneğin VIP'lerinki. Hangi klasördeler? Yolunu yaz, gerisini ben ararım. Birden fazlaysa aralarına boşluk koy. Atlamak için Enter
+Variables that lead to another copy of the project:	Projenin başka bir kopyasını gösteren değişkenler:
+These files set variables that are missing (%s in all):	Şu dosyalar eksik değişkenleri tanımlıyor (toplam %s eksik var):
+variables	değişken
+Which one belongs to this project? Type its number, or 0 for none of them. A copy of it is used	Hangisi bu projeye ait? Numarasını yaz, hiçbiri değilse 0. Dosyanın bir kopyası kullanılır
+WARNING: Questa (vsim) is not known in this terminal. Your tests run only in a terminal that knows it	UYARI: bu terminal Questa'yı (vsim) tanımıyor. Testlerin sadece onu tanıyan terminalde koşar
+Targets of the Makefile:	Makefile'daki hedefler:
+only compiles	sadece derler
+runs without a window	penceresiz koşar
+opens the window of the simulator, the scripts cannot use it	simülatörün penceresini açar, script'ler kullanamaz
+None of the targets runs a test without the window. Look at the lines with vsim in the Makefile: is there a variable for its options? Then -c belongs there, for example make %s VSIM_OPTS=-c	Hedeflerin hiçbiri testi penceresiz koşmuyor. Makefile'da vsim geçen satırlara bak: seçenekleri için bir değişken var mı? Varsa -c oraya yazılır, örnek: make %s VSIM_OPTS=-c
+The command opens the window of the simulator. The scripts need one that runs without it	Komut simülatörün penceresini açıyor. Script'lere penceresiz çalışan bir komut lazım
 the automation is not in %s. Put DV_DIR=<its folder> in front of the command	otomasyon %s içinde yok. Komutun önüne DV_DIR=<klasörü> yaz
 damaged on the way:%s. Nothing was changed. Download the file again, do not copy its text	yolda bozulmuş:%s. Hiçbir şey değiştirilmedi. Dosyayı yeniden indir, içini kopyala-yapıştır yapma
 Looking for the missing paths...	Eksik yollar aranıyor...
-%s is there more than once, with %s behind it:	%s için birden fazla yer uyuyor, hepsinde %s var:
+%s: several places fit. What the Makefile expects in it:	%s: birden fazla yer uyuyor. Makefile bu klasörün içinde şunları arıyor:
+The places:	Uyan yerler:
+Which one? Type its number, another path, or 0 if none of them is right	Hangisi? Numarasını ya da başka bir yol yaz. Hiçbiri değilse 0
 Not found there (not every one of them has to be needed):	Orada bulunamayanlar (hepsi gerekli olmayabilir):
-Files are missing, for example those of a VIP. In which folder are they (several: with a space between them)? The paths are looked for there. Enter: stop here	Bazı dosyalar eksik, örneğin VIP'lerinki. Hangi klasördeler? Yolunu yaz, gerisini ben ararım. Birden fazlaysa aralarına boşluk koy. Vazgeçmek için Enter
 Projects on this machine:	Bu makinedeki projeler:
 Which one? Type its number, or the path of another project: its top folder, with the design and the tests in it	Hangisi? Numarasını yaz. Başka bir projeyse yolunu yaz: en üst klasör, tasarım da testler de içinde olmalı
 Path of your project: its top folder, with the design and the tests in it	Projenin yolunu yaz: en üst klasör, tasarım da testler de içinde olmalı

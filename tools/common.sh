@@ -13,7 +13,7 @@ export DV_TOP
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd) || exit 2
 cd "$ROOT" || exit 2
 # shellcheck source=/dev/null
-. ./settings.sh; settings_read=$?; UI_LANG=${UI_LANG:-tr}
+. ./settings.sh; settings_read=$?; UI_LANG=${UI_LANG:-tr}; LICENSE_QUEUE=${LICENSE_QUEUE:-licenses are currently in use|request has been queued}
 
 STATES='draft waiting_checker approved review fail not_compiled missing forbidden independent_review done'
 LIST='tests/generated_list.svh'
@@ -333,23 +333,35 @@ keep_env() {
   (umask 077; for x in "${E[@]}"; do case "${x%%=*}" in *PASSWORD*|*PASSWD*|*SECRET*|*TOKEN*|*API_KEY*|*APIKEY*) ;;
     _|PWD|OLDPWD|SHLVL|DISPLAY|XAUTHORITY|TERM*|TMUX*|STY|WINDOWID|COLUMNS|LINES|SSH_*|DBUS_*|XDG_*|GNOME_*|KDE_*|VTE_*|SESSION_*|OPENCODE*|OPENCHAMBER*|AGENT|LC_*|LANG*|DV_TOP) ;; *) printf '%s\0' "$x" ;; esac; done > .dv_env); chmod 600 .dv_env
 }
+NO_WINDOW="(couldn.t|could not|can.?t|cannot|unable to|failed to) (connect to|open) (the )?(x )?(display|server)|no display name|DISPLAY (variable|environment)"
 dry_make() {  # what make says about the compile without starting anything: variables nobody sets, files that are not there, the commands
   vm_run 120 "$(printf '%s' "$COMPILE_CMD" | sed -E 's/(^|[ ;&])make /\1make -n --warn-undefined-variables /')" 2>&1
 }
 nobody_sets() { sed -n "s/.*undefined variable .\([A-Za-z_][A-Za-z_0-9]*\)'.*/\1/p" | R=" $RUN_CMD" awk '!seen[$0]++ && !index(ENVIRON["R"], " " $0 "=")'; }      # stdin: dry_make. Without the variables of a test
 missing_here() {  # after a compile that failed before the first file: prints what the terminal lacks, "commands <names>" and "variables <names>"
   local c v
+  ! grep -a -q -i -E "$NO_WINDOW" log/last_compile.log 2>/dev/null || { echo "window -"; return; }
   c=$(sed -n -E -e 's/.*[: ]([A-Za-z_0-9.+-]+): [Cc]ommand not found.*/\1/p' -e 's/^([A-Za-z_0-9.+-]+): [Cc]ommand not found.*/\1/p' -e 's/^make(\[[0-9]+\])?: ([A-Za-z_0-9.+-]+): No such file or directory$/\2/p' log/last_compile.log 2>/dev/null | sort -u | paste -sd' ' -)
   [ -z "$c" ] || echo "commands $c"
   grep -a -q -E '^#?[[:space:]]*\*\* Error' log/last_compile.log 2>/dev/null && return      # the compiler was reached
   v=$(dry_make | nobody_sets | head -8 | paste -sd' ' -); [ -z "$v" ] || echo "variables $v"
 }
+vm_stop() {  # <process> <traps of the script> <signal>: stops the running command, then the script does what it does for this signal
+  kill -TERM "$1" 2>/dev/null; wait "$1" 2>/dev/null; trap - INT TERM HUP
+  [ "$BASHPID" = "$$" ] || exit 130
+  eval "$2"; kill -s "$3" "$$"
+}
 vm_run() {  # <seconds> <command>: runs make commands here, or in the VM over SSH
   if [ -n "$VM_SSH" ]; then
     ssh -o BatchMode=yes "$VM_SSH" "cd $(printf %q "$VM_DIR") && timeout -k 30 $1 bash -c $(printf %q "$2")" < /dev/null
   else
-    local E EXTRA e=(); team_env; [ "${#E[@]}" = 0 ] || e=(env -i "${E[@]}" LC_ALL=C)
-    timeout -k 30 "$1" ${e[@]+"${e[@]}"} bash -c "$2" < /dev/null 9>&-      # 9>&-: the lock of nightly.sh must not stay open in a child process
+    local E EXTRA e=() pid rc old; team_env; [ "${#E[@]}" = 0 ] || e=(env -i "${E[@]}" LC_ALL=C)
+    # Without DISPLAY: a command that wants to open the window of the simulator fails, it would wait for somebody to close it.
+    # 9>&-: the lock of nightly.sh must not stay open in a child process. In the background: Ctrl+C has to stop the command and not only this script
+    timeout -k 10 "$1" ${e[@]+"${e[@]}"} env -u DISPLAY -u WAYLAND_DISPLAY bash -c "$2" < /dev/null 9>&- & pid=$!
+    old=$(trap -p INT TERM HUP)
+    trap 'vm_stop "$pid" "$old" INT' INT; trap 'vm_stop "$pid" "$old" TERM' TERM; trap 'vm_stop "$pid" "$old" HUP' HUP
+    wait "$pid"; rc=$?; trap - INT TERM HUP; [ "$BASHPID" != "$$" ] || eval "$old"; return "$rc"
   fi
 }
 
@@ -469,6 +481,7 @@ run_seed() {  # <tc> <seed> <target log> <req ids> <source> [<requirements for t
   L_RC=$?
   if [ -n "$log" ] && [ -f "$log" ]; then cat "$log" >> "$3"; fi
   read_log "$3" "$1" "$4" "$5"
+  if [ "$L_RC" != 0 ] && [ "$L_RESULT" != PASS ] && [ "$L_TEST" = none ] && grep -a -q -E "$LICENSE_QUEUE" "$3"; then L_RESULT=INFRA; why 'no license'; fi
   if [ "$L_RC" = 124 ] && [ "$L_RESULT" != INFRA ]; then L_RESULT=FAIL; why 'did not end within %s seconds' "$SIM_TIMEOUT"; fi
   log_tail "$3" "${6:-$4}"
   if [ -n "$wave" ] && [ -f "$wave" ]; then

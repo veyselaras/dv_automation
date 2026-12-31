@@ -1,10 +1,22 @@
 #!/usr/bin/env bash
 # Fake make: prints a log in the format of Questa. Only used by selftest/run.sh.
-for f in ${MAKEFILES:-}; do while read -r a n b v; do case "$a" in export) export "$n=$v" ;; include) echo "read: $n" ;; esac; done < "$f"; done
-if grep -q 'include $(VIP_HOME)' Makefile 2>/dev/null && [ -z "${VIP_HOME:-}" ]; then      # a variable of the terminal is missing
-  case " $* " in *' --warn-undefined-variables '*) echo "Makefile:3: warning: undefined variable 'VIP_HOME'"; echo "Makefile:9: warning: undefined variable 'TESTNAME'" ;; esac
-  printf '%s\n' 'make: qverify: Command not found' 'Makefile:3: /compile/vip.mk: No such file or directory' "make: *** No rule to make target '/compile/vip.mk'.  Stop."; exit 2
+for f in ${MAKEFILES:-}; do while read -r a n b v; do case "$a" in export) export "$n=$v" ;; include) echo "read: $n"; while read -r n b v; do case "$n" in [A-Z]*) export "$n=$v" ;; esac; done < "$n" ;; esac; done < "$f"; done
+if grep -q '^# RULES' Makefile 2>/dev/null; then      # a Makefile of the setup: -n lists the commands of a target, without it a vsim that wants its window fails
+  n=0; file=''; goal=''; while [ $# -gt 0 ]; do case "$1" in -f) file=$2; shift ;; -n) n=1 ;; -*) ;; *=*) export "${1?}" ;; *) goal=$1 ;; esac; shift; done
+  x=$(G="$goal" awk 'function put(s,   a) { while (match(s, /[$][(][A-Za-z_0-9]+[)]/)) { a = substr(s, RSTART + 2, RLENGTH - 3); s = substr(s, 1, RSTART - 1) (a in ENVIRON ? ENVIRON[a] : set[a]) substr(s, RSTART + RLENGTH) } return s }
+    /^[A-Z_]+ = / { a = $1; sub(/^[A-Z_]+ = /, ""); set[a] = $0; next }
+    /^[$][(]info / { info = substr($0, 8, length($0) - 8); next }
+    /^[a-z_]+:/ { t = $1; sub(/:.*/, "", t); need[t] = $2; next } /^\t/ { do_it[t] = do_it[t] substr($0, 2) "\n" }
+    END { if (info != "") print put(info); g = ENVIRON["G"]; printf "%s%s", put(do_it[need[g]]), put(do_it[g]) }' Makefile ${file:+"$file"})
+  if [ "$n" = 1 ]; then printf '%s\n' "$x"; exit 0; fi
+  case "$x" in *vsim*' -c '*|*vsim*' -c') ;; *vsim*) [ -z "${DISPLAY:-}" ] || { echo 'the window is open'; exit 0; }; echo "# ** Fatal: couldn't connect to display"; exit 1 ;; esac
+  echo 'Errors: 0, Warnings: 0'; exit 0
 fi
+for v in $(sed -n 's/^include $(\([A-Z_]*\))\/.*/\1/p' Makefile 2>/dev/null); do      # a variable of the terminal is missing
+  [ -z "${!v:-}" ] || continue
+  case " $* " in *' --warn-undefined-variables '*) echo "Makefile:3: warning: undefined variable '$v'"; echo "Makefile:9: warning: undefined variable 'TESTNAME'" ;; esac
+  f=$(sed -n "s/^include \$($v)//p" Makefile); printf '%s\n' 'make: qverify: Command not found' "Makefile:3: $f: No such file or directory" "make: *** No rule to make target '$f'.  Stop."; exit 2
+done
 t=''; s=1
 for a in "$@"; do case "$a" in TEST_NAME=*) t=${a#*=} ;; SEED=*) s=${a#*=} ;; esac; done
 for f in $(sed -n 's/.*"\(generated\/.*\)".*/\1/p' tests/generated_list.svh 2>/dev/null); do

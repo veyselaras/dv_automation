@@ -68,3 +68,4 @@ VM_DIR=''               # path of the project inside the VM (must be the same sh
 PERSON=''               # name written into approval and acceptance records. If empty, the login name
 CSV_SEP=';'             # Excel with Turkish regional settings expects ';'
 LICENSE_PATTERN='Unable to checkout|Failure to obtain.*license|Invalid license|[Ll]icense (request|checkout).*(failed|denied)|No such feature exists'
+LICENSE_QUEUE='licenses are currently in use|request has been queued'      # all are in use and the tool waits for one. A problem only if none comes in time

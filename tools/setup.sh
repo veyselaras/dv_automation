@@ -82,14 +82,45 @@ behind() {  # <variable>: what stands behind it in these files (stdin), the long
   tr '\n' '\0' | xargs -0 cat 2>/dev/null | N="$1" awk 'BEGIN { n = ENVIRON["N"]; form[1] = "$(" n ")"; form[2] = "${" n "}"; form[3] = "$" n }
     { for (k = 1; k <= 3; k++) { t = $0; while ((i = index(t, form[k]))) { t = substr(t, i + length(form[k])); if (match(t, /^\/[A-Za-z0-9_.\/+-]+/)) { x = substr(t, 1, RLENGTH); sub(/\/+$/, "", x); if (!(x in seen)) { seen[x] = 1; print length(x) "\t" x } } } } }' | sort -rn | cut -f2-
 }
-find_paths() {  # <folder>...: writes the paths that are needed and that nobody sets into paths.mk, as far as they are found below the folders
-  local name s c n i again=1 tried=' '; missing=''
-  say 'Looking for the missing paths...'; find "$@" \( -name .svn -o -name .git \) -prune -o -print 2>/dev/null > "$tmp/index"
+elsewhere() {  # stdin: "<name>=<value>": prints those that lead to another copy of this project, "<name>\t<value>\t<the same place in this copy>"
+  local v x t a f d
+  [ -s "$tmp/samples" ] || for d in $RTL_DIRS $TB_DIRS; do find -H "$d" -type f \( "${HDL[@]}" \) -print -quit 2>/dev/null; done | grep -v '^tb/dv_common' > "$tmp/samples"
+  grep -E '^[A-Za-z_][A-Za-z_0-9]*=/' | grep -v -E '^(OLD)?PWD=' | while IFS='=' read -r v x; do
+    case " $keep" in *" $v="*) continue ;; esac; t=$(readlink -f "$x" 2>/dev/null); [ -n "$t" ] && [ -e "$t" ] || continue; case "$t/" in "$here"/*) continue ;; esac
+    a=$t; while [ "$a" != / ]; do      # the top folder of the other copy is $x itself or above it
+      while IFS= read -r f; do if [ -f "$a/$f" ] && [ -e "$here${t#"$a"}" ]; then printf '%s\t%s\t%s\n' "$v" "$x" "$here${t#"$a"}"; break 2; fi; done < "$tmp/samples"
+      a=$(dirname "$a")
+    done
+  done | sort -u
+}
+ready_file() {  # looks for a file that already sets the missing variables, for example the include.mk of another project. After a yes a copy of it is used
+  local names n c f=paths.mk; names=$(nobody_sets < "$tmp/says" | paste -sd'|' -); [ -n "$names" ] || return
+  grep -E '\.(mk|mak|make|inc)$|/[Mm]akefile[^/]*$' "$tmp/index" | grep -v -E "^$here/paths" | grep -v -x -F -f "$tmp/flow" | tr '\n' '\0' |
+    xargs -0 grep -HoE "^[[:space:]]*(export[[:space:]]+|override[[:space:]]+)*($names)[[:space:]]*[:?+]?=" /dev/null 2>/dev/null | sed -E 's/^([^:]*):[[:space:]]*(export[[:space:]]+|override[[:space:]]+)*([A-Za-z_0-9]+).*/\1\t\3/' |
+    sort -u | cut -f1 | uniq -c | sort -k1,1nr | head -9 | sed -E 's/^ *([0-9]+) (.*)/\1\t\2/' > "$tmp/ready"
+  [ -s "$tmp/ready" ] || return
+  n=$(printf '%s' "$names" | tr '|' '\n' | grep -c .); printf '\n'; say 'These files set variables that are missing (%s in all):' "$n"; W=$(text 'variables') awk -F'\t' '{ printf "  %d  %s   (%s %s)\n", NR, $2, $1, ENVIRON["W"] }' "$tmp/ready"
+  ask 1 'Which one belongs to this project? Type its number, or 0 for none of them. A copy of it is used'; case "$A" in 0|*[!0-9]*) return ;; esac
+  c=$(sed -n "${A}p" "$tmp/ready" | cut -f2); [ -n "$c" ] || return
+  if grep -q -E 'MAKEFILE_LIST|^[[:space:]]*-?include[[:space:]]+[^/$]' "$c"; then f=$c; else f=$here/paths_$(basename "$c" | tr -c 'A-Za-z0-9._\n-' '_'); cp "$c" "$f"; fi      # it looks for other files next to it: used where it is
+  printf 'include %s\n' "$f" >> paths.mk; printf '  include %s\n' "$f"
+}
+into_this_copy() {  # values in paths.mk and the files it includes that lead to another copy of the project
+  local f; f=$(sed -n 's/^include //p' paths.mk)
+  { echo "include $here/paths.mk"; cat paths.mk $f 2>/dev/null | sed -n -E 's/^[[:space:]]*((export|override)[[:space:]]+)*([A-Za-z_][A-Za-z_0-9]*)[[:space:]]*[:?+]?=.*/\3/p' | sort -u | sed 's/.*/$(info DV:&=$(&))/'; echo 'dv_nothing:;@:'; } > "$tmp/values.mk"
+  cut_command "$COMPILE_CMD"; keep=''; vm_run 60 "${go}MAKEFILES= make -s -f $tmp/values.mk dv_nothing" 2>/dev/null | sed -n 's/^DV://p' | elsewhere > "$tmp/other"
+  [ -s "$tmp/other" ] || return; printf '\n'; say 'Variables that lead to another copy of the project:'; awk -F'\t' '{ printf "  %s  %s\n", $1, $2 }' "$tmp/other"
+  if yes_no 'As they are, that copy would be compiled and not this one. Shall they lead to this one? [Enter: yes, n: no]'; then awk -F'\t' '{ printf "export %s = %s\n", $1, $3 }' "$tmp/other" >> paths.mk; fi
+}
+find_paths() {  # <folder>...: writes the paths that are needed and that nobody sets into paths.mk, as far as they are found in this project or below the folders
+  local name s c n again=1 tried=' '; missing=''
+  say 'Looking for the missing paths...'; find "$here" "$@" -name '.?*' -prune -o -print 2>/dev/null > "$tmp/index"
   if [ ! -f paths.mk ]; then
     { echo '# Paths of this machine: make reads this file before the Makefile. Written by tools/setup.sh --paths, can be changed by hand. Do not commit it'
       team_env; printf '%s\n' "${E[@]}" | sed -n 's/^MAKEFILES=//p' | tr ' ' '\n' | grep . | sed 's/^/include /'; } > paths.mk
   fi
   for c in COMPILE_CMD RUN_CMD; do cut_command "${!c}"; case " $fix" in *' MAKEFILES='*) ;; *) set_value "$c" "$go${fix}MAKEFILES=$here/paths.mk $rest" mark ;; esac; done
+  dry_make | flow_files > "$tmp/flow"; ready_file
   while [ "$again" = 1 ]; do again=0
     dry_make | flow_files > "$tmp/flow"
     { nobody_sets < "$tmp/says"; grep -E '\.f$' "$tmp/flow" | tr '\n' '\0' | xargs -0 cat 2>/dev/null | grep -oE '[$][({]?[A-Za-z_][A-Za-z_0-9]*' | tr -d '${(' | while IFS= read -r name; do
@@ -98,16 +129,23 @@ find_paths() {  # <folder>...: writes the paths that are needed and that nobody 
       behind "$name" < "$tmp/flow" > "$tmp/behind"; [ -s "$tmp/behind" ] || continue      # no path behind it: an option and not a folder
       tried="$tried$name "; : > "$tmp/places"
       while IFS= read -r s; do S="$s" awk 'BEGIN { s = ENVIRON["S"]; l = length(s) } length($0) > l && substr($0, length($0) - l + 1) == s { print substr($0, 1, length($0) - l) }' "$tmp/index" > "$tmp/places"; [ ! -s "$tmp/places" ] || break; done < "$tmp/behind"
-      # the places with the most of what stands behind it. In front the one that has the name of the variable, then the newest version
+      # the places with the most of what stands behind it. In front: this project if the variable is one of the project (PRJ_WS_DIR) and not of a VIP,
+      # the one that has the name of the variable, the newest version
       while IFS= read -r c; do n=0; while IFS= read -r s; do [ ! -e "$c$s" ] || n=$((n + 1)); done < "$tmp/behind"; printf '%s\t%s\n' "$n" "$c"; done < "$tmp/places" |
-        N="$name" awk -F'\t' 'BEGIN { n = tolower(ENVIRON["N"]); sub(/_(path|home|dir|root|base|loc|location)$/, "", n) } { b = tolower($2); sub(/.*\//, "", b); print $1 "\t" (b == n || b == tolower(ENVIRON["N"]) ? 1 : 0) "\t" $2 }' |
-        sort -t"$(printf '\t')" -k1,1nr -k2,2nr -k3,3Vr | awk -F'\t' 'NR == 1 { max = $1 } $1 == max { print $3 }' > "$tmp/best"
-      n=$(wc -l < "$tmp/best"); [ "$n" -gt 0 ] || { missing="$missing$name $(head -1 "$tmp/behind")
-"; continue; }
-      if [ "$n" -gt 1 ]; then printf '\n'; say '%s is there more than once, with %s behind it:' "$name" "$(head -1 "$tmp/behind")"; head -20 "$tmp/best" | awk '{ printf "  %d  %s\n", NR, $0 }'; ask 1 'Which one? Type its number'; i=$(printf '%s' "$A" | tr -cd '0-9'); else i=1; fi
-      c=$(sed -n "${i:-1}p" "$tmp/best"); c=${c:-$(head -1 "$tmp/best")}; printf 'export %s = %s\n' "$name" "$c" >> paths.mk; printf '  %s = %s\n' "$name" "$c"; again=1
+        N="$name" H="$here" awk -F'\t' 'BEGIN { n = tolower(ENVIRON["N"]); own = (n ~ /prj|proj|(^|_)ws(_|$)|work|trunk|repo|sandbox|design|rtl/ && n !~ /vip|uvc/); m = n; sub(/_(path|home|dir|root|base|loc|location)$/, "", m) }
+          { b = tolower($2); sub(/.*\//, "", b); in_it = (index(ENVIRON["H"] "/", $2 "/") == 1 || index($2 "/", ENVIRON["H"] "/") == 1); print $1 "\t" (in_it == own) "\t" (b == n || b == m) "\t" (own && in_it) "\t" $2 }' |
+        sort -t"$(printf '\t')" -k1,1nr -k2,2nr -k3,3nr -k5,5Vr | awk -F'\t' 'NR == 1 { max = $1; own = $4 } $1 == max && $4 == own { print $5 }' > "$tmp/best"
+      n=$(wc -l < "$tmp/best"); c=$(head -1 "$tmp/best")
+      if [ "$n" -gt 1 ]; then printf '\n'; say '%s: several places fit. What the Makefile expects in it:' "$name"; head -5 "$tmp/behind" | sed 's/^/     /'
+        say 'The places:'; head -20 "$tmp/best" | awk '{ printf "  %d  %s\n", NR, $0 }'
+        while :; do ask 1 'Which one? Type its number, another path, or 0 if none of them is right'
+          case "$A" in 0) c='' ;; *[!0-9]*) c=$A; case "$c" in '~'/*) c=$HOME/${c#??} ;; esac; c=${c%/}; [ -e "$c$(head -1 "$tmp/behind")" ] || { say '%s does not exist' "$c$(head -1 "$tmp/behind")"; continue; } ;; *) c=$(sed -n "${A}p" "$tmp/best"); [ -n "$c" ] || continue ;; esac; break; done
+      fi
+      if [ -n "$c" ]; then printf 'export %s = %s\n' "$name" "$c" >> paths.mk; printf '  %s = %s\n' "$name" "$c"; again=1; else missing="$missing$name $(head -1 "$tmp/behind")
+"; fi
     done 4< "$tmp/names"
   done
+  into_this_copy
   [ -z "$missing" ] || { say 'Not found there (not every one of them has to be needed):'; printf '%s' "$missing" | awk '{ printf "  %s  ...%s\n", $1, $2 }'; }
 }
 if [ "${1:-}" = --paths ]; then shift
@@ -275,35 +313,81 @@ if [ -s "$tmp/make" ]; then
   x=$(tr '\n' '\0' < "$tmp/make" | xargs -0 cat 2>/dev/null | grep -oE 'UVM_TESTNAME=[$][({][A-Za-z_0-9]+' | head -1 | sed 's/.*[({]//'); test_var=${x:-TEST_NAME}
   seed_var=$(tr '\n' '\0' < "$tmp/make" | xargs -0 cat 2>/dev/null | grep -oE 'sv_seed[ =]+[$][({][A-Za-z_0-9]+' | head -1 | sed 's/.*[({]//')
 fi
-cut_command "$COMPILE_CMD"; keep=$fix; ask_command "$rest" 'Command that compiles, as you type it in %s' "$dir"; compile=$A
-x="$A $test_var=@TEST@ ${seed_var:-SEED}=@SEED@"; if is_set RUN_CMD; then cut_command "$RUN_CMD"; x=$rest; fi; guess=''; if [ -z "$seed_var" ] && ! is_set RUN_CMD; then guess=1; fi
-ask_command "$x" 'Command that runs one test. @TEST@ stands for the name of the test, @SEED@ for the seed'; run=$A
-case "$A" in *@TEST@*) ;; *) say 'WARNING: without @TEST@ every run would start the same test' ;; esac
-[ -n "$seed_var" ] || say 'Note: no -sv_seed was found in the Makefiles. If the seed does not reach vsim, all runs of a test are the same. /find-settings looks at it more closely'
+go=''; [ "$dir" = . ] || go="cd $dir && "; cd_dir=$go
+cut_command "$COMPILE_CMD"; keep=$fix; compile=$rest; cut_command "$RUN_CMD"; run=$rest; first=1; ! is_set RUN_CMD || first=0
+vm_run 30 'command -v vsim || command -v qrun' > /dev/null 2>&1 || say 'WARNING: Questa (vsim) is not known in this terminal. Your tests run only in a terminal that knows it'
 
 # Variables of the terminal that lead to the project this folder was copied from? Then that one would be compiled, without the tests of the AI
-for d in $rtl $bench; do D="$d/" awk 'index($0, ENVIRON["D"]) == 1 { print; exit }' "$tmp/files"; done > "$tmp/samples"
-team_env; printf '%s\n' "${E[@]}" | grep -E '^[A-Za-z_][A-Za-z_0-9]*=/' | grep -v -E '^(OLD)?PWD=' | while IFS='=' read -r v x; do
-  case " $keep" in *" $v="*) continue ;; esac; t=$(readlink -f "$x" 2>/dev/null); [ -n "$t" ] && [ -e "$t" ] || continue; case "$t/" in "$here"/*) continue ;; esac
-  a=$t; while [ "$a" != / ]; do      # the top folder of the other copy is $x itself or above it
-    while IFS= read -r f; do if [ -f "$a/$f" ] && [ -e "$here${t#"$a"}" ]; then printf '%s\t%s\t%s\n' "$v" "$x" "$here${t#"$a"}"; break 2; fi; done < "$tmp/samples"
-    a=$(dirname "$a")
-  done
-done | sort > "$tmp/elsewhere"
-if [ -s "$tmp/elsewhere" ]; then
-  printf '\n'; say 'Variables of this terminal that lead to another copy of the project:'; awk -F'\t' '{ printf "  %s  %s\n", $1, $2 }' "$tmp/elsewhere"
-  if yes_no 'As they are, that copy would be compiled and not this one. Shall they lead to this one? [Enter: yes, n: no]'; then keep="$keep$(awk -F'\t' '{ printf "%s=%s ", $1, $3 }' "$tmp/elsewhere")"; fi
+: > "$tmp/samples"; for d in $rtl $bench; do D="$d/" awk 'index($0, ENVIRON["D"]) == 1 { print; exit }' "$tmp/files"; done > "$tmp/samples"
+team_env; printf '%s\n' "${E[@]}" | elsewhere > "$tmp/other"
+if [ -s "$tmp/other" ]; then
+  printf '\n'; say 'Variables that lead to another copy of the project:'; awk -F'\t' '{ printf "  %s  %s\n", $1, $2 }' "$tmp/other"
+  if yes_no 'As they are, that copy would be compiled and not this one. Shall they lead to this one? [Enter: yes, n: no]'; then keep="$keep$(awk -F'\t' '{ printf "%s=%s ", $1, $3 }' "$tmp/other")"; fi
 fi
-go=''; [ "$dir" = . ] || go="cd $dir && "
-set_value COMPILE_CMD "$go$keep$compile"; set_value RUN_CMD "$go$keep$run" "$guess"
+set_value COMPILE_CMD "$cd_dir$keep$compile" mark; set_value RUN_CMD "$cd_dir$keep$run" mark
+
+# Can make read its files? If not, paths are missing
+need_files() { grep -q -E "No such file or directory|No rule to make target" "$tmp/says" && nobody_sets < "$tmp/says" | grep -q .; }
+ask_folders() {  # asks where the missing files are and looks there. Enter: goes on without
+  printf '\n'; say 'Variables that the Makefile uses and that are not set in this terminal: %s' "$(nobody_sets < "$tmp/says" | head -8 | paste -sd' ' -)"
+  ask '' 'Files are missing, for example those of a VIP. In which folder are they (several: with a space between them)? The paths are looked for there. Enter: go on without'
+  set -- $(printf '%s' "$A" | sed -E "s#(^| )~/#\\1$HOME/#g"); [ $# -gt 0 ] || return 1
+  if find "$@" -maxdepth 0 > /dev/null 2>&1; then find_paths "$@"; else say '%s does not exist' "$*"; fi
+}
+missing=''; case "$compile" in make\ *) dry_make > "$tmp/says"; while need_files; do ask_folders || break; dry_make > "$tmp/says"; done; cut_command "$COMPILE_CMD"; keep=$fix ;; esac
+
+# What the targets of the Makefile do, as make itself lists their commands (-n starts nothing): compile, run (without a window) or window
+kind_of() {  # <target, variables>: prints the kind, a tab, and "test" if the name of the test gets into the commands
+  local x f; x=$(vm_run 60 "$cd_dir${keep}make -n $1 $test_var=DV_TEST ${seed_var:-SEED}=1" 2>/dev/null) || return
+  for f in $(printf '%s' "$x" | tr -s ' \t;&|"' '\n' | grep -E '\.(csh|tcsh|sh|do|tcl|pl|py)$' | sort -u | head -5); do case "$f" in /*) ;; *) f=$dir/$f ;; esac; [ ! -f "$f" ] || x="$x
+$(head -2000 "$f")"; done
+  printf '%s\n' "$x" | sed -e ':a' -e '/\\$/N; s/\\\n/ /; ta' | awk '{ s = " " $0 " "; gsub(/[;&|()"]/, " ", s); sub(/#.*/, "", s) }
+    s ~ /[ \/@-](vsim|qrun) / && s !~ / -(compile|optimize) / { sim = 1; if (s ~ / -(c|batch) / && s !~ / -gui /) batch = 1; else gui = 1 }
+    s ~ /[ \/@-](vlog|vcom|vopt|sccom) / || s ~ / -(compile|optimize) / { comp = 1 }
+    /DV_TEST/ { test = 1 }
+    END { k = (sim ? (batch && !gui ? "run" : "window") : (comp ? "compile" : "")); if (k != "") print k "\t" (test ? "test" : "") }'
+}
+targets() {
+  local t k
+  cat "$dir"/[Mm]akefile "$dir"/GNUmakefile 2>/dev/null | grep -oE '^[A-Za-z_][A-Za-z0-9_.-]*([[:space:]]+[A-Za-z0-9_.-]+)*[[:space:]]*::?([^=]|$)' | sed 's/:.*//' | tr -s ' \t' '\n\n' | grep . | awk '!seen[$0]++' | head -60 |
+    while IFS= read -r t; do k=$(kind_of "$t"); [ -z "$k" ] || printf '%s\t%s\t%s\n' "${k%%	*}" "$t" "${k#*	}"; done
+}
+windowless() {  # <target that opens the window>: is there a variable in its call of vsim with which it runs without? Prints <NAME>="<value>"
+  local v x m; for m in Makefile makefile GNUmakefile; do [ ! -f "$dir/$m" ] || break; done
+  dry_make | flow_files | tr '\n' '\0' | xargs -0 grep -hE 'vsim|qrun|VSIM|QRUN' 2>/dev/null | grep -v '^[[:space:]]*#' | grep -oE '[$][({][A-Za-z_][A-Za-z_0-9]*[)}]' | tr -d '${}()' | sort -u | grep -v -i -E 'test|seed|top|lib|work|dir|path|home' | head -20 |
+    while IFS= read -r v; do printf 'include %s\n$(info DV:$(%s))\n' "$m" "$v" > "$tmp/w.mk"
+      x=$(vm_run 60 "$cd_dir${keep}make -n -f $tmp/w.mk $1" 2>/dev/null | sed -n 's/^DV://p' | head -1); case "$x" in *[\'\"]*) continue ;; esac
+      case " $x " in *' -gui '*) x=$(printf ' %s ' "$x" | sed 's/ -gui / -c /; s/^ *//; s/ *$//') ;; *) x="${x:+$x }-c" ;; esac
+      case "$(kind_of "$1 $v=\"$x\"")" in run*) printf '%s="%s"\n' "$v" "$x"; break ;; esac; done
+}
+[ "$first" = 0 ] || case "$compile" in make\ *) targets > "$tmp/targets"
+  if [ -s "$tmp/targets" ]; then printf '\n'; say 'Targets of the Makefile:'
+    C=$(text 'only compiles') R=$(text 'runs without a window') X=$(text 'opens the window of the simulator, the scripts cannot use it') awk -F'\t' '{ print "  " $2 "   " ($1 == "compile" ? ENVIRON["C"] : $1 == "run" ? ENVIRON["R"] : ENVIRON["X"]) }' "$tmp/targets"
+    pick() { K="$1" P="$2" awk -F'\t' '$1 == ENVIRON["K"] { n = 2; if (tolower($2) ~ ENVIRON["P"]) n = 1; if ($3 == "test") n -= 0.5; if (best == "" || n < min) { best = $2; min = n } } END { print best }' "$tmp/targets"; }
+    x=${compile#make }; k=$(T="${x%% *}" awk -F'\t' '$2 == ENVIRON["T"] { print $1 }' "$tmp/targets")
+    c=$(pick compile '^(compile|comp|build|vlog|elab|all)$'); r=$(pick run '^(sim|run|batch|regress|cmd|test)'); [ "$k" != run ] || r=${x%% *}
+    [ -z "$c$r" ] || { compile="make ${c:-$r}"; [ -z "$r" ] || run="make $r $test_var=@TEST@ ${seed_var:-SEED}=@SEED@"; }
+    if [ "$k" = window ] && [ -z "$r" ]; then v=$(windowless "${x%% *}"); [ -z "$v" ] || { r=$v; run="make ${x%% *} $v $test_var=@TEST@ ${seed_var:-SEED}=@SEED@"; [ -n "$c" ] || compile="make ${x%% *} $v"; say 'With %s it runs without the window' "$v"; }; fi
+    [ "$k" != window ] || [ -n "$r" ] || say 'None of the targets runs a test without the window. Look at the lines with vsim in the Makefile: is there a variable for its options? Then -c belongs there, for example make %s VSIM_OPTS=-c' "${x%% *}"
+  fi ;; esac
+case "$run" in 'make sim_debug TEST_NAME=@TEST@'*) [ "$first" = 0 ] || run="make sim_debug $test_var=@TEST@ ${seed_var:-SEED}=@SEED@" ;; esac
+ask_command "$compile" 'Command that compiles, as you type it in %s' "$dir"; compile=$A
+ask_command "$run" 'Command that runs one test. @TEST@ stands for the name of the test, @SEED@ for the seed'; run=$A
+guess=''; if [ -z "$seed_var" ] && [ "$first" = 1 ]; then guess=1; fi
+case "$run" in *@TEST@*) ;; *) say 'WARNING: without @TEST@ every run would start the same test' ;; esac
+[ -n "$seed_var" ] || say 'Note: no -sv_seed was found in the Makefiles. If the seed does not reach vsim, all runs of a test are the same. /find-settings looks at it more closely'
+set_value COMPILE_CMD "$cd_dir$keep$compile"; set_value RUN_CMD "$cd_dir$keep$run" "$guess"
 
 # ---------------------------------------------------------------- 4 trial ----
 title '4/4 Trial: model, permissions, compile'
 ok=0; if yes_no 'It compiles your project once and takes as long as that takes. Start? [Enter: yes, n: no]'; then
   missing=''; while :; do ./nightly.sh --dry-run < /dev/null; if grep -q -x 'DRY RUN OK' log/summary.txt; then ok=1; break; fi
+    if grep -q '^window' log/missing_here.txt 2>/dev/null; then
+      ask_command "$compile" 'Command that compiles, as you type it in %s' "$dir"; [ "$A" != "$compile" ] || break
+      case "$A" in "$compile "*) run="$run ${A#"$compile "}" ;; esac; compile=$A; ask_command "$run" 'Command that runs one test. @TEST@ stands for the name of the test, @SEED@ for the seed'; run=$A
+      cut_command "$COMPILE_CMD"; set_value COMPILE_CMD "$go$fix$compile"; set_value RUN_CMD "$go$fix$run" mark; continue; fi
     [ -n "$missing" ] || grep -q '^variables' log/missing_here.txt 2>/dev/null || grep -a -q -E 'Failed to open|Cannot open|No such file' log/last_compile.log 2>/dev/null || break
-    ask '' 'Files are missing, for example those of a VIP. In which folder are they (several: with a space between them)? The paths are looked for there. Enter: stop here'
-    set -- $(printf '%s' "$A" | sed -E "s#(^| )~/#\\1$HOME/#g"); [ $# -gt 0 ] && find "$@" -maxdepth 0 > /dev/null 2>&1 || break; find_paths "$@"
+    dry_make > "$tmp/says"; ask_folders || break
   done
 fi
 printf '\n'

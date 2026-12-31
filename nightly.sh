@@ -53,8 +53,9 @@ disk_full() { local f; f=$(df -Pk . 2>/dev/null | awk 'NR == 2 { print int($4 / 
 disk_full && exit 1
 write_list
 ./compile.sh > log/env_compile.txt || { note 'STOPPED: the environment does not compile even without a generated test'; note_file log/env_compile.txt; missing_here > log/missing_here.txt
-  while read -r kind names; do if [ "$kind" = commands ]; then note 'Commands that are not known in this terminal: %s' "$names"; else note 'Variables that the Makefile uses and that are not set in this terminal: %s' "$names"; fi; done < log/missing_here.txt
-  [ ! -s log/missing_here.txt ] || note 'Start this in the terminal in which your tests run, after the command that fetches the project'; exit 1; }
+  while read -r kind names; do if [ "$kind" = window ]; then note 'The command opens the window of the simulator. The scripts need one that runs without it'
+    elif [ "$kind" = commands ]; then note 'Commands that are not known in this terminal: %s' "$names"; else note 'Variables that the Makefile uses and that are not set in this terminal: %s' "$names"; fi; done < log/missing_here.txt
+  ! grep -q -E '^(commands|variables)' log/missing_here.txt || note 'Start this in the terminal in which your tests run, after the command that fetches the project'; exit 1; }
 note 'the environment compiles'
 [ "$DRY" = 1 ] && { keep_env; note 'The variables of this terminal are kept in .dv_env, so it compiles in another terminal and in OpenChamber, too'; note 'DRY RUN OK'; exit 0; }
 stop_time=0

@@ -18,7 +18,7 @@ start=$(date +%s)
 vm_run "$COMPILE_TIMEOUT" "$COMPILE_CMD" > "$log" 2>&1; rc=$?
 secs=$(( $(date +%s) - start ))
 
-if grep -a -q -E "$LICENSE_PATTERN" "$log"; then
+if grep -a -q -E "$LICENSE_PATTERN" "$log" || { [ "$rc" != 0 ] && grep -a -q -E "$LICENSE_QUEUE" "$log"; }; then
   say 'INFRASTRUCTURE: no license. This is not a code error, do not change the test.'; result=infra; code=3
 elif [ "$rc" = 0 ] && ! grep -a -q -E "$pattern" "$log"; then
   say 'COMPILE OK (%s s)' "$secs"; result=compiled; code=0
